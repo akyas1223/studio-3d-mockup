@@ -633,6 +633,60 @@ body:has(.panel-toggle-input:focus-visible) .panel-toggle {
   transition-duration: 0.1s;
 }
 
+/* Poster preview and full-resolution export controls */
+.poster-preview-dialog {
+  width: min(94vw, 1100px);
+  max-width: 94vw;
+  max-height: 94vh;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--glass-border-soft);
+  border-radius: 24px;
+  background: var(--glass-fill-strong);
+  color: var(--text-primary);
+  box-shadow: 0 24px 80px rgba(20, 30, 50, 0.28);
+}
+
+.poster-preview-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.58);
+  backdrop-filter: blur(8px);
+}
+
+.poster-preview-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+}
+
+.poster-preview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+}
+
+.poster-preview-header h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+#poster-preview {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 70vh;
+  border-radius: 12px;
+  box-shadow: 0 10px 36px rgba(20, 30, 50, 0.18);
+}
+
+.poster-preview-content > .primary-btn {
+  max-width: 360px;
+}
+
 /* Animasi */
 @keyframes dock-in-top {
   from { opacity: 0; transform: translateY(-26px); }

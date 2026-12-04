@@ -67,6 +67,11 @@
             <span>Unggah File .STL</span>
             <input type="file" id="stl-upload" accept=".stl" class="visually-hidden">
           </label>
+          <label for="sample-model" class="sub-label">Atau muat model sampel</label>
+          <select id="sample-model" class="select-input" aria-label="Model sampel bawaan">
+            <option value="">Pilih model sampel...</option>
+            <option value="assets/sample-cube.stl" data-model-name="sample-cube.stl">Kubus produk</option>
+          </select>
           <small id="file-name" class="file-status">Belum ada model diunggah</small>
         </section>
 
@@ -158,6 +163,17 @@
       </div>
     </aside>
   </div>
+
+  <dialog id="poster-preview-dialog" class="poster-preview-dialog" aria-labelledby="poster-preview-title">
+    <div class="poster-preview-content">
+      <header class="poster-preview-header">
+        <h2 id="poster-preview-title">Pratinjau Foto Produk</h2>
+        <button type="button" id="poster-preview-close" class="btn-outline-sm" aria-label="Tutup pratinjau">Tutup</button>
+      </header>
+      <canvas id="poster-preview" aria-label="Poster produk yang dihasilkan"></canvas>
+      <button type="button" id="download-btn" class="primary-btn">Unduh Poster PNG</button>
+    </div>
+  </dialog>
 
   <script src="js/theme.js"></script>
   <script type="module" src="js/main.js"></script>
