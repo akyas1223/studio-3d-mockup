@@ -1,131 +1,134 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#f5f7fb">
-  <title>3D Product Studio &amp; Catalog Maker</title>
-  <link rel="stylesheet" href="style.css">
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
-      }
-    }
+  <meta name="description" content="Ubah file STL menjadi foto produk dan poster katalog e-commerce langsung dari browser.">
+  <title>3D Product Studio - Pembuat Katalog Produk E-Commerce</title>
+  <script>
+    /* Terapkan tema tersimpan sebelum render agar tidak berkedip */
+    try { document.documentElement.setAttribute('data-theme', localStorage.getItem('studio-theme') || 'light'); } catch (e) {}
   </script>
+  <link rel="stylesheet" href="css/theme.css">
+  <link rel="stylesheet" href="css/landing.css">
 </head>
 <body>
-  <main class="app-container">
-    <section class="studio" aria-label="Pratinjau produk 3D">
-      <header class="studio-header">
-        <a class="brand" href="#" aria-label="3D Product Studio">
-          <span class="brand-mark" aria-hidden="true">3D</span>
-          <span>PRODUCT <strong>STUDIO</strong></span>
-        </a>
-        <span class="live-pill"><span></span> LIVE PREVIEW</span>
-      </header>
-      <div id="canvas-container">
-        <div class="canvas-caption">
-          <span class="caption-dot" aria-hidden="true"></span>
-          <span>3D WORKSPACE</span>
-        </div>
-        <div class="hint">Klik &amp; Geser untuk memutar <span>•</span> Scroll untuk Zoom</div>
+  <div class="bg-orbs" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+  </div>
+
+  <nav class="navbar" aria-label="Navigasi utama">
+    <div class="nav-brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 2.5l8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5z"/><path d="M12 12l8.5-4.75M12 12v9.5M12 12L3.5 7.25"/></svg>
+      </span>
+      <span>3D Product Studio</span>
+    </div>
+    <div class="nav-links">
+      <a href="#cara-kerja">Cara Kerja</a>
+      <a href="#fitur">Fitur</a>
+      <button id="theme-toggle" class="btn-outline">Mode Gelap</button>
+      <a href="studio.html" class="btn-primary">Buka Studio</a>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div class="hero-content">
+      <span class="badge"><i class="badge-dot" aria-hidden="true"></i>Platform Katalog 3D Otomatis</span>
+      <h1>Ubah File Desain 3D Menjadi <span class="text-gradient">Foto Produk Siap Jual</span></h1>
+      <p>Unggah file STL, atur pencahayaan studio virtual, pilih tema katalog e-commerce, dan unduh poster promosi resolusi tinggi langsung dari browser.</p>
+      <div class="hero-actions">
+        <a href="studio.html" class="btn-primary btn-lg">Mulai Buat Katalog Sekarang</a>
+        <a href="#cara-kerja" class="btn-outline btn-lg">Pelajari Alur Kerja</a>
       </div>
-      <footer class="studio-footer">
-        <span>INTERACTIVE PRODUCT VIEW</span>
-        <span>STL · 3D PRINT READY</span>
-      </footer>
-    </section>
+    </div>
 
-    <aside class="control-panel" aria-label="Panel kontrol katalog">
-      <div class="panel-heading">
-        <div class="eyebrow">WORKSPACE / CATALOG</div>
-        <h1>3D Product Studio <span>&amp; Catalog Maker</span></h1>
-        <p>Siapkan visual produk 3D dan poster katalog siap unggah.</p>
+    <div class="hero-visual" aria-hidden="true">
+      <div class="preview-stage"></div>
+      <div class="preview-shadow"></div>
+      <div class="preview-object">
+        <svg class="preview-cube" viewBox="0 0 240 240" fill="none">
+          <defs>
+            <linearGradient id="cube-top" x1="40" y1="30" x2="200" y2="122" gradientUnits="userSpaceOnUse"><stop stop-color="#d9e9ff"/><stop offset="1" stop-color="#8fbfff"/></linearGradient>
+            <linearGradient id="cube-left" x1="40" y1="76" x2="120" y2="214" gradientUnits="userSpaceOnUse"><stop stop-color="#7db2ff"/><stop offset="1" stop-color="#4a84f0"/></linearGradient>
+            <linearGradient id="cube-right" x1="200" y1="76" x2="120" y2="214" gradientUnits="userSpaceOnUse"><stop stop-color="#3f74e6"/><stop offset="1" stop-color="#2b53bd"/></linearGradient>
+          </defs>
+          <path d="M40 76L120 122V214L40 168Z" fill="url(#cube-left)"/>
+          <path d="M120 122L200 76V168L120 214Z" fill="url(#cube-right)"/>
+          <path d="M120 30L200 76L120 122L40 76Z" fill="url(#cube-top)"/>
+          <path d="M120 30L200 76L120 122L40 76ZM40 76L120 122V214L40 168ZM120 122L200 76V168L120 214Z" stroke="rgba(255,255,255,0.6)" stroke-width="1.5" stroke-linejoin="round"/>
+        </svg>
       </div>
-
-      <section class="control-group upload-group">
-        <div class="section-title">
-          <span class="step-number">01</span>
-          <div><h2>Model 3D</h2><p>Unggah file desain produk</p></div>
+      <div class="preview-dock">
+        <span class="pv-line pv-w40"></span>
+        <div class="pv-swatches">
+          <i style="--c:#f8fafc"></i><i style="--c:#1e293b"></i><i class="on" style="--c:#3b82f6"></i><i style="--c:#ef4444"></i><i style="--c:#16a34a"></i>
         </div>
-        <label for="stl-upload" class="upload-btn">
-          <span class="upload-icon" aria-hidden="true">↑</span>
-          <span><strong>Pilih file STL</strong><small>Format .stl, objek akan disesuaikan otomatis</small></span>
-          <span class="upload-arrow" aria-hidden="true">＋</span>
-        </label>
-        <input type="file" id="stl-upload" accept=".stl,model/stl">
-        <p id="file-name" class="file-name" aria-live="polite">Contoh objek sedang ditampilkan</p>
-      </section>
-
-      <section class="control-group">
-        <div class="section-title">
-          <span class="step-number">02</span>
-          <div><h2>Warna bahan</h2><p>Pilih warna filamen</p></div>
-        </div>
-        <div class="color-options" role="group" aria-label="Warna bahan filamen">
-          <button class="color-btn active" type="button" data-color="#f8fafc" aria-label="Putih" aria-pressed="true" title="Putih"><span style="--swatch:#f8fafc"></span></button>
-          <button class="color-btn" type="button" data-color="#24252b" aria-label="Hitam Matte" aria-pressed="false" title="Hitam Matte"><span style="--swatch:#24252b"></span></button>
-          <button class="color-btn" type="button" data-color="#e5484d" aria-label="Merah" aria-pressed="false" title="Merah"><span style="--swatch:#e5484d"></span></button>
-          <button class="color-btn" type="button" data-color="#3478db" aria-label="Biru" aria-pressed="false" title="Biru"><span style="--swatch:#3478db"></span></button>
-          <button class="color-btn" type="button" data-color="#e8b949" aria-label="Kuning Emas" aria-pressed="false" title="Kuning Emas"><span style="--swatch:#e8b949"></span></button>
-        </div>
-        <div class="color-labels"><span>Putih</span><span>Hitam</span><span>Merah</span><span>Biru</span><span>Emas</span></div>
-      </section>
-
-      <section class="control-group">
-        <div class="section-title">
-          <span class="step-number">03</span>
-          <div><h2>Sudut kamera</h2><p>Pilih sudut tampilan produk</p></div>
-        </div>
-        <div class="angle-options" role="group" aria-label="Sudut kamera">
-          <button class="angle-btn" type="button" data-angle="front" aria-pressed="false"><span aria-hidden="true">◉</span>Depan</button>
-          <button class="angle-btn active" type="button" data-angle="iso" aria-pressed="true"><span aria-hidden="true">◇</span>Serong</button>
-          <button class="angle-btn" type="button" data-angle="top" aria-pressed="false"><span aria-hidden="true">⊙</span>Atas</button>
-        </div>
-      </section>
-
-      <section class="control-group catalog-group">
-        <div class="section-title">
-          <span class="step-number">04</span>
-          <div><h2>Desain katalog</h2><p>Atur teks dan tema poster</p></div>
-        </div>
-        <label class="field-label" for="product-name">Nama produk</label>
-        <input class="text-input" id="product-name" type="text" maxlength="60" value="Gantungan Kunci Custom 3D" placeholder="Contoh: Gantungan Kunci Custom 3D">
-        <label class="field-label" for="product-price">Harga / label promo</label>
-        <input class="text-input" id="product-price" type="text" maxlength="48" value="Rp 25.000 • 3D Printed" placeholder="Contoh: Rp 25.000 • 3D Printed">
-        <div class="theme-label">Tema master katalog</div>
-        <div class="master-options" role="group" aria-label="Tema master katalog">
-          <button class="master-btn active" type="button" data-theme="clean" aria-pressed="true">
-            <span class="theme-swatch theme-clean" aria-hidden="true"></span>
-            <span><strong>Katalog Putih Clean</strong><small>Bersih · Aksen biru</small></span>
-            <span class="theme-check" aria-hidden="true">✓</span>
-          </button>
-          <button class="master-btn" type="button" data-theme="orange" aria-pressed="false">
-            <span class="theme-swatch theme-orange" aria-hidden="true"></span>
-            <span><strong>Promo Shopee Orange</strong><small>Enerjik · Promo</small></span>
-            <span class="theme-check" aria-hidden="true">✓</span>
-          </button>
-          <button class="master-btn" type="button" data-theme="dark" aria-pressed="false">
-            <span class="theme-swatch theme-dark" aria-hidden="true"></span>
-            <span><strong>Elegan Dark Mode</strong><small>Premium · Aksen emas</small></span>
-            <span class="theme-check" aria-hidden="true">✓</span>
-          </button>
-        </div>
-      </section>
-
-      <div class="export-section">
-        <button id="download-btn" class="primary-btn" type="button">
-          <span aria-hidden="true">📸</span>
-          <span>Generate &amp; Download Poster Katalog <small>(.PNG · 1080 × 1080)</small></span>
-          <span class="button-arrow" aria-hidden="true">↗</span>
-        </button>
-        <p id="status-message" class="status-message" role="status" aria-live="polite">Poster siap dibuat kapan saja.</p>
+        <span class="pv-line pv-w55"></span>
+        <div class="pv-seg"></div>
+        <span class="pv-line pv-w40"></span>
+        <div class="pv-field"></div>
+        <div class="pv-field tall"></div>
+        <div class="pv-btn"></div>
       </div>
-      <div class="panel-footnote">DIBUAT UNTUK PRODUK 3D ANDA <span>✦</span></div>
-    </aside>
-  </main>
-  <script type="module" src="script.js"></script>
+      <div class="preview-chip">PNG 1080 x 1080</div>
+    </div>
+  </header>
+
+  <section id="cara-kerja" class="section">
+    <h2 class="section-title">Alur Pembuatan Katalog</h2>
+    <div class="grid-3">
+      <div class="card">
+        <div class="step-num">01</div>
+        <h3>Unggah Model 3D</h3>
+        <p>Masukkan file format STL milik Anda atau gunakan galeri sampel model bawaan yang tersedia di studio.</p>
+      </div>
+      <div class="card">
+        <div class="step-num">02</div>
+        <h3>Atur Studio dan Master</h3>
+        <p>Sesuaikan warna filamen, tekstur permukaan, pencahayaan, sudut kamera, serta tema katalog promosi.</p>
+      </div>
+      <div class="card">
+        <div class="step-num">03</div>
+        <h3>Unduh Poster Siap Unggah</h3>
+        <p>Ekspor hasil pemotretan virtual ke format PNG rasio 1:1 atau 9:16 untuk etalase Shopee dan Tokopedia.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="fitur" class="section section-alt">
+    <h2 class="section-title">Fitur Utama Studio</h2>
+    <div class="grid-3">
+      <div class="card">
+        <div class="card-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        </div>
+        <h3>Pencahayaan Studio Realistis</h3>
+        <p>Simulasi pencahayaan studio virtual yang menonjolkan detail permukaan cetakan 3D secara profesional.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 9h18M9 21V9"/></svg>
+        </div>
+        <h3>Master Desain Katalog</h3>
+        <p>Pilihan template tata letak e-commerce yang otomatis menggabungkan objek 3D dengan label harga dan judul.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+        </div>
+        <h3>Ekspor Multi-Ukuran</h3>
+        <p>Mendukung resolusi 1080x1080 piksel untuk unggahan feed katalog dan 1080x1920 piksel untuk kebutuhan story.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <p>3D Product Studio &amp; Catalog Maker — Proyek Pengembangan Web E-Commerce</p>
+  </footer>
+
+  <script src="js/theme.js"></script>
 </body>
 </html>
