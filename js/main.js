@@ -1,3 +1,6 @@
+import { ThreeStudio } from './three-studio.js';
+import { downloadPosterPNG, generatePoster } from './poster-maker.js';
+
 const studioState = {
   hasModel: false,
   fileName: '',
@@ -10,6 +13,9 @@ const studioState = {
   ratio: '1:1'
 };
 
+const threeStudio = new ThreeStudio('three-canvas-container');
+window.ThreeStudio = threeStudio;
+
 const promptTemplates = {
   'cozy-wood': 'Product photography placed on a warm rustic wooden slice coaster, soft cozy knitted blanket background, warm golden bokeh fairy lights, shallow depth of field, commercial studio lighting, 8k resolution.',
   'festive-gift': 'Commercial product showcase on soft plush fabric, festive gift box and warm twinkling lights blurred in background, cheerful cozy atmosphere, crisp product focus, high detail.',
@@ -19,21 +25,58 @@ const promptTemplates = {
 
 // 1. Upload File .STL
 const stlInput = document.getElementById('stl-upload');
+const sampleModelSelect = document.getElementById('sample-model');
 const fileNameDisplay = document.getElementById('file-name');
 
-stlInput.addEventListener('change', (e) => {
-  const file = e.target.files[0];
+async function loadModel(source, fileName, statusName = fileName) {
+  stlInput.disabled = true;
+  sampleModelSelect.disabled = true;
+  fileNameDisplay.textContent = `Memuat: ${statusName}`;
+
+  try {
+    if (typeof source === 'string') {
+      await threeStudio.loadSTLFromURL(source);
+    } else {
+      await threeStudio.loadSTLFile(source);
+    }
+
+    studioState.hasModel = true;
+    studioState.fileName = fileName;
+    fileNameDisplay.textContent = `Aktif: ${statusName}`;
+
+    const cleanTitle = fileName.replace(/\.stl$/i, '').replace(/[-_]/g, ' ');
+    document.getElementById('product-title').value = cleanTitle;
+    threeStudio.setColor(studioState.color);
+    threeStudio.setMaterial(studioState.material);
+    threeStudio.applyLighting(studioState.lighting);
+    threeStudio.setCameraPreset(studioState.angle);
+  } catch (error) {
+    fileNameDisplay.textContent = `Gagal memuat: ${statusName}`;
+    alert(error.message);
+  } finally {
+    stlInput.disabled = false;
+    sampleModelSelect.disabled = false;
+    stlInput.value = '';
+    if (typeof source === 'string') sampleModelSelect.value = '';
+  }
+}
+
+stlInput.addEventListener('change', (event) => {
+  const file = event.target.files[0];
   if (!file) return;
-
-  studioState.hasModel = true;
-  studioState.fileName = file.name;
-  fileNameDisplay.textContent = `Aktif: ${file.name}`;
-
-  // Otomatis isi judul awal dari nama file tanpa ekstensi .stl
-  const cleanTitle = file.name.replace(/\.stl$/i, '').replace(/[-_]/g, ' ');
-  document.getElementById('product-title').value = cleanTitle;
-
+  sampleModelSelect.value = '';
   console.log('[UI -> 3D Engine] Memuat file STL:', file.name);
+  loadModel(file, file.name);
+});
+
+sampleModelSelect.addEventListener('change', () => {
+  const url = sampleModelSelect.value;
+  if (!url) return;
+
+  const option = sampleModelSelect.selectedOptions[0];
+  const fileName = option.dataset.modelName || url.split('/').pop();
+  console.log('[UI -> 3D Engine] Memuat model sampel:', url);
+  loadModel(url, fileName, `Sampel: ${option.textContent.trim()}`);
 });
 
 // 2. Pilihan Warna Filamen
@@ -43,6 +86,7 @@ colorButtons.forEach((btn) => {
     colorButtons.forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     studioState.color = btn.dataset.color;
+    threeStudio.setColor(studioState.color);
   });
 });
 
@@ -53,6 +97,7 @@ materialButtons.forEach((btn) => {
     materialButtons.forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     studioState.material = btn.dataset.material;
+    threeStudio.setMaterial(studioState.material);
   });
 });
 
@@ -60,6 +105,7 @@ materialButtons.forEach((btn) => {
 const lightingSelect = document.getElementById('lighting-select');
 lightingSelect.addEventListener('change', (e) => {
   studioState.lighting = e.target.value;
+  threeStudio.applyLighting(studioState.lighting);
 });
 
 // 5. Pilihan Sudut Kamera
@@ -69,6 +115,7 @@ angleButtons.forEach((btn) => {
     angleButtons.forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     studioState.angle = btn.dataset.angle;
+    threeStudio.setCameraPreset(studioState.angle);
   });
 });
 
@@ -135,7 +182,8 @@ ratioButtons.forEach((btn) => {
 
 // 9. Tombol Generate Foto Produk AI
 const generateBtn = document.getElementById('generate-btn');
-generateBtn.addEventListener('click', () => {
+const generateButtonLabel = generateBtn.textContent;
+generateBtn.addEventListener('click', async () => {
   if (!studioState.hasModel) {
     alert('Model 3D belum diunggah! Silakan pilih file .STL pada langkah 1 terlebih dahulu.');
     return;
@@ -144,8 +192,8 @@ generateBtn.addEventListener('click', () => {
   const title = document.getElementById('product-title').value.trim();
   const prompt = aiPromptInput.value.trim();
 
-  if (!prompt || !title) {
-    alert('Mohon isi AI Scene Prompt dan Judul Produk (atau gunakan tombol Saran AI & Buat Teks AI).');
+  if (!title) {
+    alert('Mohon isi Judul Produk sebelum membuat poster.');
     return;
   }
 
@@ -174,5 +222,30 @@ generateBtn.addEventListener('click', () => {
   };
 
   console.log('[UI -> AI & Poster Engine] Mengirim data render:', payload);
-  alert(`Memproses foto produk AI untuk "${title}" (${studioState.ratio}). Siap disambungkan ke modul Anggota 2.`);
+  generateBtn.disabled = true;
+  generateBtn.textContent = 'Membuat Poster...';
+  try {
+    await generatePoster(payload);
+  } catch (error) {
+    console.error('[Poster Engine] Gagal membuat poster.', error);
+    alert(error.message);
+  } finally {
+    generateBtn.disabled = false;
+    generateBtn.textContent = generateButtonLabel;
+  }
+});
+
+document.getElementById('download-btn').addEventListener('click', () => {
+  try {
+    downloadPosterPNG();
+  } catch (error) {
+    console.error('[Poster Engine] Gagal mengunduh poster.', error);
+    alert(error.message);
+  }
+});
+
+document.getElementById('poster-preview-close').addEventListener('click', () => {
+  const previewDialog = document.getElementById('poster-preview-dialog');
+  if (previewDialog.open && typeof previewDialog.close === 'function') previewDialog.close();
+  else previewDialog.removeAttribute('open');
 });
