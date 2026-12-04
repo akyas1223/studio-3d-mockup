@@ -1,3 +1,6 @@
+import { ThreeStudio } from './three-studio.js';
+import { downloadPosterPNG, generatePoster } from './poster-maker.js';
+
 const studioState = {
   hasModel: false,
   fileName: '',
@@ -10,6 +13,9 @@ const studioState = {
   ratio: '1:1'
 };
 
+const threeStudio = new ThreeStudio('three-canvas-container');
+window.ThreeStudio = threeStudio;
+
 const promptTemplates = {
   'cozy-wood': 'Product photography placed on a warm rustic wooden slice coaster, soft cozy knitted blanket background, warm golden bokeh fairy lights, shallow depth of field, commercial studio lighting, 8k resolution.',
   'festive-gift': 'Commercial product showcase on soft plush fabric, festive gift box and warm twinkling lights blurred in background, cheerful cozy atmosphere, crisp product focus, high detail.',
@@ -17,76 +23,72 @@ const promptTemplates = {
   'desk-setup': 'Sleek modern desk setup background with mechanical keyboard blurred in distance, subtle ambient LED accent light, sharp focus on the 3D printed product.'
 };
 
-// Helper: Toast Notification Liquid Glass
-export function showToast(message) {
-  const container = document.getElementById('toast-container');
-  if (!container) return;
-
-  const toast = document.createElement('div');
-  toast.className = 'toast-item';
-  toast.textContent = message;
-  container.appendChild(toast);
-
-  setTimeout(() => {
-    toast.style.opacity = '0';
-    toast.style.transition = 'opacity 0.25s ease';
-    setTimeout(() => toast.remove(), 250);
-  }, 3000);
-}
-
-// 0. Navigasi Tab Panel Kanan
-const tabButtons = document.querySelectorAll('.tab-btn');
-const tabContents = document.querySelectorAll('.tab-content');
-
-tabButtons.forEach((btn) => {
-  btn.addEventListener('click', () => {
-    tabButtons.forEach(b => b.classList.remove('active'));
-    tabContents.forEach(c => c.classList.remove('active'));
-
-    btn.classList.add('active');
-    const target = document.getElementById(btn.dataset.tab);
-    if (target) target.classList.add('active');
-  });
-});
-
 // 1. Upload File .STL
 const stlInput = document.getElementById('stl-upload');
+const sampleModelSelect = document.getElementById('sample-model');
 const fileNameDisplay = document.getElementById('file-name');
-const emptyState = document.getElementById('canvas-empty-state');
 
-stlInput.addEventListener('change', (e) => {
-  const file = e.target.files[0];
+async function loadModel(source, fileName, statusName = fileName) {
+  stlInput.disabled = true;
+  sampleModelSelect.disabled = true;
+  fileNameDisplay.textContent = `Memuat: ${statusName}`;
+
+  try {
+    if (typeof source === 'string') {
+      await threeStudio.loadSTLFromURL(source);
+    } else {
+      await threeStudio.loadSTLFile(source);
+    }
+
+    studioState.hasModel = true;
+    studioState.fileName = fileName;
+    fileNameDisplay.textContent = `Aktif: ${statusName}`;
+
+    const cleanTitle = fileName.replace(/\.stl$/i, '').replace(/[-_]/g, ' ');
+    document.getElementById('product-title').value = cleanTitle;
+    threeStudio.setColor(studioState.color);
+    threeStudio.setMaterial(studioState.material);
+    threeStudio.applyLighting(studioState.lighting);
+    threeStudio.setCameraPreset(studioState.angle);
+  } catch (error) {
+    fileNameDisplay.textContent = `Gagal memuat: ${statusName}`;
+    alert(error.message);
+  } finally {
+    stlInput.disabled = false;
+    sampleModelSelect.disabled = false;
+    stlInput.value = '';
+    if (typeof source === 'string') sampleModelSelect.value = '';
+  }
+}
+
+stlInput.addEventListener('change', (event) => {
+  const file = event.target.files[0];
   if (!file) return;
-
-  studioState.hasModel = true;
-  studioState.fileName = file.name;
-  fileNameDisplay.textContent = `Aktif: ${file.name}`;
-  if (emptyState) emptyState.classList.add('hidden');
-
-  const cleanTitle = file.name.replace(/\.stl$/i, '').replace(/[-_]/g, ' ');
-  document.getElementById('product-title').value = cleanTitle;
-
-  showToast(`Model "${file.name}" siap dipratinjau`);
+  sampleModelSelect.value = '';
+  console.log('[UI -> 3D Engine] Memuat file STL:', file.name);
+  loadModel(file, file.name);
 });
 
-// 2. Pilihan Warna Filamen (Preset & Custom Color Picker)
-const colorButtons = document.querySelectorAll('.color-btn');
-const customColorInput = document.getElementById('custom-color-input');
+sampleModelSelect.addEventListener('change', () => {
+  const url = sampleModelSelect.value;
+  if (!url) return;
 
+  const option = sampleModelSelect.selectedOptions[0];
+  const fileName = option.dataset.modelName || url.split('/').pop();
+  console.log('[UI -> 3D Engine] Memuat model sampel:', url);
+  loadModel(url, fileName, `Sampel: ${option.textContent.trim()}`);
+});
+
+// 2. Pilihan Warna Filamen
+const colorButtons = document.querySelectorAll('.color-btn');
 colorButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
     colorButtons.forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     studioState.color = btn.dataset.color;
+    threeStudio.setColor(studioState.color);
   });
 });
-
-if (customColorInput) {
-  customColorInput.addEventListener('input', (e) => {
-    colorButtons.forEach(b => b.classList.remove('active'));
-    studioState.color = e.target.value;
-  });
-}
 
 // 3. Pilihan Jenis Bahan (Matte, Glossy, Metallic)
 const materialButtons = document.querySelectorAll('#material-options .option-btn');
@@ -95,6 +97,7 @@ materialButtons.forEach((btn) => {
     materialButtons.forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     studioState.material = btn.dataset.material;
+    threeStudio.setMaterial(studioState.material);
   });
 });
 
@@ -102,6 +105,7 @@ materialButtons.forEach((btn) => {
 const lightingSelect = document.getElementById('lighting-select');
 lightingSelect.addEventListener('change', (e) => {
   studioState.lighting = e.target.value;
+  threeStudio.applyLighting(studioState.lighting);
 });
 
 // 5. Pilihan Sudut Kamera
@@ -111,6 +115,7 @@ angleButtons.forEach((btn) => {
     angleButtons.forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     studioState.angle = btn.dataset.angle;
+    threeStudio.setCameraPreset(studioState.angle);
   });
 });
 
@@ -121,12 +126,16 @@ const aiSuggestBtn = document.getElementById('ai-suggest-btn');
 
 sceneSelect.addEventListener('change', (e) => {
   studioState.scenePreset = e.target.value;
-  aiPromptInput.value = promptTemplates[studioState.scenePreset] || '';
+  if (promptTemplates[studioState.scenePreset]) {
+    aiPromptInput.value = promptTemplates[studioState.scenePreset];
+  } else {
+    aiPromptInput.value = '';
+  }
 });
 
 aiSuggestBtn.addEventListener('click', () => {
   if (!studioState.hasModel) {
-    showToast('Unggah file model 3D (.STL) terlebih dahulu pada Tab 1.');
+    alert('Silakan unggah file model 3D (.STL) terlebih dahulu agar AI dapat menyesuaikan saran suasana produk.');
     return;
   }
 
@@ -134,14 +143,13 @@ aiSuggestBtn.addEventListener('click', () => {
   const randomKey = keys[Math.floor(Math.random() * keys.length)];
   sceneSelect.value = randomKey;
   aiPromptInput.value = promptTemplates[randomKey];
-  showToast('Saran suasana foto AI berhasil diterapkan');
 });
 
-// 7. Tombol AI Copywriter Otomatis
+// 7. Tombol AI Copywriter Otomatis untuk Judul & Stiker Keunggulan
 const aiCopywriteBtn = document.getElementById('ai-copywrite-btn');
 aiCopywriteBtn.addEventListener('click', () => {
   if (!studioState.hasModel) {
-    showToast('Unggah file model 3D (.STL) terlebih dahulu sebelum membuat teks AI.');
+    alert('Silakan unggah file model 3D (.STL) terlebih dahulu sebelum membuat teks promosi AI.');
     return;
   }
 
@@ -151,7 +159,6 @@ aiCopywriteBtn.addEventListener('click', () => {
   document.getElementById('badge-1').value = 'Perfect Gift';
   document.getElementById('badge-2').value = 'Lightweight & Portable';
   document.getElementById('badge-3').value = 'Precision 3D Print';
-  showToast('Judul dan 3 stiker keunggulan berhasil dibuat');
 });
 
 // 8. Pilihan Gaya Tipografi & Rasio Ekspor
@@ -173,50 +180,89 @@ ratioButtons.forEach((btn) => {
   });
 });
 
-// 9. Tombol Generate Foto Produk AI & Preview Modal
+// 9. Tombol Generate Foto Produk AI
 const generateBtn = document.getElementById('generate-btn');
-const loadingOverlay = document.getElementById('studio-loading-overlay');
-const loadingText = document.getElementById('loading-status-text');
-const previewModal = document.getElementById('preview-modal');
-const previewSummary = document.getElementById('preview-summary-text');
-
-generateBtn.addEventListener('click', () => {
+const generateButtonLabel = generateBtn.textContent;
+generateBtn.addEventListener('click', async () => {
   if (!studioState.hasModel) {
-    showToast('Model 3D belum diunggah! Pilih file .STL pada Tab 1.');
+    alert('Model 3D belum diunggah! Silakan pilih file .STL pada langkah 1 terlebih dahulu.');
     return;
   }
 
   const title = document.getElementById('product-title').value.trim();
   const prompt = aiPromptInput.value.trim();
 
-  if (!prompt || !title) {
-    showToast('Lengkapi AI Scene Prompt dan Judul Produk pada Tab 3.');
+  if (!title) {
+    alert('Mohon isi Judul Produk sebelum membuat poster.');
     return;
   }
 
-  loadingOverlay.classList.remove('hidden');
-  loadingText.textContent = 'Mengambil tangkapan sudut objek 3D...';
+  const payload = {
+    fileName: studioState.fileName,
+    modelSettings: {
+      color: studioState.color,
+      material: studioState.material,
+      lighting: studioState.lighting,
+      angle: studioState.angle
+    },
+    aiPrompt: prompt,
+    catalogText: {
+      title: title,
+      subtitle: document.getElementById('product-subtitle').value,
+      badges: [
+        document.getElementById('badge-1').value,
+        document.getElementById('badge-2').value,
+        document.getElementById('badge-3').value
+      ]
+    },
+    exportConfig: {
+      style: studioState.posterStyle,
+      ratio: studioState.ratio
+    }
+  };
 
-  setTimeout(() => {
-    loadingText.textContent = 'Menyusun latar belakang & tipografi katalog...';
-  }, 700);
-
-  setTimeout(() => {
-    loadingOverlay.classList.add('hidden');
-    previewSummary.innerHTML = `<strong>${title}</strong><br>Rasio: ${studioState.ratio} • Gaya: ${studioState.posterStyle}<br><small>Kanvas hasil render dari modul Anggota 2 akan tampil di area ini.</small>`;
-    previewModal.classList.remove('hidden');
-  }, 1400);
+  console.log('[UI -> AI & Poster Engine] Mengirim data render:', payload);
+  generateBtn.disabled = true;
+  generateBtn.textContent = 'Membuat Poster...';
+  try {
+    await generatePoster(payload);
+  } catch (error) {
+    console.error('[Poster Engine] Gagal membuat poster.', error);
+    alert(error.message);
+  } finally {
+    generateBtn.disabled = false;
+    generateBtn.textContent = generateButtonLabel;
+  }
 });
 
-// Kontrol Modal Pratinjau
-document.getElementById('close-modal-btn')?.addEventListener('click', () => {
-  previewModal.classList.add('hidden');
+document.getElementById('download-btn').addEventListener('click', () => {
+  try {
+    downloadPosterPNG();
+  } catch (error) {
+    console.error('[Poster Engine] Gagal mengunduh poster.', error);
+    alert(error.message);
+  }
 });
 
-document.getElementById('edit-again-btn')?.addEventListener('click', () => {
-  previewModal.classList.add('hidden');
+document.getElementById('poster-preview-close').addEventListener('click', () => {
+  const previewDialog = document.getElementById('poster-preview-dialog');
+  if (previewDialog.open && typeof previewDialog.close === 'function') previewDialog.close();
+  else previewDialog.removeAttribute('open');
 });
 
-document.getElementById('download-png-btn')?.addEventListener('click', () => {
-  showToast('Mengunduh file katalog PNG...');
+// Navigasi 3 Tab Panel Kanan (UI Polish)
+document.querySelectorAll('.tab-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.tab)?.classList.add('active');
+  });
+});
+
+// Sembunyikan Empty State saat file .STL diunggah
+document.getElementById('stl-upload')?.addEventListener('change', (e) => {
+  if (e.target.files[0]) {
+    document.getElementById('canvas-empty-state')?.classList.add('hidden');
+  }
 });
