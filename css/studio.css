@@ -1,105 +1,79 @@
-/* ==========================================================================
-   studio.css - Ruang kerja (studio.html)
-   Kanvas 3D full-bleed, topbar dan panel kontrol berupa kaca melayang
-   ========================================================================== */
-
-:root {
-  --gap: 14px;
-  --topbar-h: 58px;
-  --dock-w: 392px;
+/* === RESET & DASAR STUDIO === */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
 }
 
 body {
-  height: 100vh;
-  height: 100dvh;
-  overflow: hidden;
+  background: var(--bg-primary, #0f172a);
+  color: var(--text-primary, #f8fafc);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+  transition: background 0.35s ease, color 0.35s ease;
 }
 
-.studio-workspace {
-  position: fixed;
-  inset: 0;
+/* === JEMBATAN TOKEN LIQUID GLASS ===
+   Semua nilai diambil dari theme.css (token yang sama dengan tombol beranda),
+   sehingga Mode Terang / Gelap otomatis mengikuti [data-theme]. */
+:root {
+  --glass-btn-bg: var(--btn-glass);
+  --glass-btn-hover: var(--chip-fill-hover);
+  --glass-btn-border: var(--glass-border);
+  --glass-specular: var(--shadow-sm);
+  --smooth-spring: all 0.4s var(--ease-ios);
+
+  /* Resep tombol beranda (landing.css) */
+  --press-scale: 0.97;
+  --press-duration: 0.12s;
+  --lift: translateY(-2px);
+  --btn-transition:
+    transform 0.4s var(--ease-ios),
+    background-color 0.3s ease,
+    border-color 0.3s ease,
+    color 0.3s ease,
+    box-shadow 0.4s var(--ease-ios),
+    filter 0.3s ease;
+  --primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 1px 2px rgba(0, 0, 0, 0.12), 0 6px 16px var(--accent-glow);
+  --primary-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 2px 4px rgba(0, 0, 0, 0.12), 0 12px 26px var(--accent-glow);
 }
 
-/* Kanvas full-bleed */
-.canvas-area {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  background: var(--canvas-bg);
-}
-
-#three-canvas-container {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-#three-canvas-container canvas {
-  display: block;
-  outline: none;
-}
-
-.canvas-hint {
-  position: absolute;
-  left: var(--gap);
-  bottom: var(--gap);
-  z-index: 40;
-  padding: 9px 18px;
-  border-radius: 999px;
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 500;
-  pointer-events: none;
-  animation: rise-in 0.9s 0.5s var(--ease-ios) backwards;
-}
-
-/* Topbar */
+/* === TOPBAR MELAYANG === */
 .studio-topbar {
-  position: fixed;
-  top: var(--gap);
-  left: var(--gap);
-  right: var(--gap);
-  z-index: 60;
-  height: var(--topbar-h);
+  height: 60px;
+  padding: 0 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 0 10px;
-  border-radius: calc(var(--topbar-h) / 2);
-  animation: dock-in-top 0.9s var(--ease-ios) backwards;
-}
-
-.topbar-left,
-.topbar-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
+  background: var(--bg-secondary, rgba(30, 41, 59, 0.65));
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border-bottom: 1px solid var(--glass-btn-border);
+  position: sticky;
+  top: 0;
+  z-index: 40;
 }
 
 .topbar-left {
-  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
 }
 
-.topbar-right {
-  flex-shrink: 0;
-}
-
+/* Tautan kembali: sama dengan .nav-links a di beranda */
 .back-link {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  height: 38px;
-  padding: 0 14px 0 8px;
-  border-radius: 19px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  text-decoration: none;
   color: var(--text-secondary);
   font-size: 13px;
   font-weight: 500;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: background-color 0.3s var(--ease-ios), color 0.3s var(--ease-ios), transform 0.3s var(--ease-ios);
+  transition: background-color 0.3s var(--ease-ios), color 0.3s var(--ease-ios), transform 0.4s var(--ease-ios);
 }
 
 .back-link:hover {
@@ -108,320 +82,227 @@ body {
 }
 
 .back-link:active {
-  transform: scale(0.96);
-}
-
-.back-icon,
-.panel-toggle svg {
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.back-icon {
-  transition: transform 0.4s var(--ease-ios);
-}
-
-.back-link:hover .back-icon {
-  transform: translateX(-3px);
+  transform: scale(var(--press-scale));
+  transition-duration: var(--press-duration);
 }
 
 .divider {
-  width: 1px;
-  height: 22px;
-  font-size: 0;
-  background: var(--hairline);
+  color: var(--border-color, rgba(255, 255, 255, 0.2));
 }
 
 .studio-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
   font-size: 15px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  color: var(--text-primary);
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
-.studio-title-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
+/* === GAYA SEMUA TOMBOL LIQUID GLASS ===
+   Basis bersama: tipografi, kursor, kurva gerak (ease-ios), dan efek tekan taktil. */
 .btn-outline-sm,
-.panel-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  height: 38px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 19px;
-  background: var(--chip-fill);
-  color: var(--text-primary);
-  font-size: 13px;
-  font-weight: 500;
+.option-btn,
+.tab-btn,
+.btn-tag,
+.upload-btn,
+.primary-btn {
+  position: relative;
   cursor: pointer;
-  white-space: nowrap;
-  transition: transform 0.35s var(--ease-ios), background-color 0.3s ease, color 0.3s ease;
-}
-
-.btn-outline-sm:hover,
-.panel-toggle:hover {
-  background: var(--chip-fill-hover);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: var(--btn-transition);
 }
 
 .btn-outline-sm:active,
-.panel-toggle:active {
-  transform: scale(0.95);
-  transition-duration: 0.1s;
+.option-btn:active,
+.btn-tag:active,
+.upload-btn:active,
+.primary-btn:active {
+  transform: scale(var(--press-scale));
+  transition-duration: var(--press-duration);
 }
 
-.panel-toggle {
-  padding: 0 14px;
+/* Tombol sekunder = .btn-outline beranda (kaca + blur 12px + shadow-sm) */
+.btn-outline-sm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 18px;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  background: var(--btn-glass);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  backdrop-filter: blur(12px) saturate(160%);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  box-shadow: var(--shadow-sm);
 }
 
-.panel-toggle svg {
-  transition: color 0.3s ease;
+.btn-outline-sm:hover {
+  transform: var(--lift);
+  background: var(--chip-fill-hover);
 }
 
-body:has(.panel-toggle-input:not(:checked)) .panel-toggle svg {
-  color: var(--accent-color);
+/* Di dalam topbar kaca: varian rata seperti ".navbar .btn-outline" di beranda */
+.studio-topbar .btn-outline-sm {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  background: var(--chip-fill);
+  border-color: transparent;
 }
 
-body:has(.panel-toggle-input:focus-visible) .panel-toggle {
-  outline: 2px solid var(--accent-color);
-  outline-offset: 2px;
+.studio-topbar .btn-outline-sm:hover {
+  background: var(--chip-fill-hover);
 }
 
-.panel-toggle-input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  opacity: 0;
-  pointer-events: none;
-}
-
-/* Panel kontrol melayang di kanan */
-.control-panel {
-  position: fixed;
-  top: calc(var(--gap) * 2 + var(--topbar-h));
-  right: var(--gap);
-  bottom: var(--gap);
-  z-index: 50;
-  width: min(var(--dock-w), calc(100vw - var(--gap) * 2));
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border-radius: var(--r-xl);
-  transition: transform 0.65s var(--ease-ios), opacity 0.45s ease, visibility 0s linear 0s;
-  animation: dock-in-right 1s 0.1s var(--ease-ios) backwards;
-}
-
-.panel-toggle-input:checked ~ .control-panel {
-  transform: translateX(calc(100% + var(--gap) * 2));
-  opacity: 0;
-  visibility: hidden;
-  transition: transform 0.65s var(--ease-ios), opacity 0.45s ease, visibility 0s linear 0.65s;
-}
-
-.panel-scroll {
+/* === WORKSPACE UTAMA (2 KOLOM) === */
+.studio-workspace {
   flex: 1;
-  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 395px;
+  gap: 18px;
+  padding: 18px 24px;
+  height: calc(100vh - 60px);
+}
+
+/* === KOLOM KIRI: KANVAS 3D === */
+.canvas-area {
+  position: relative;
+  border-radius: 26px;
+  background: var(--bg-secondary, rgba(30, 41, 59, 0.45));
+  backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid var(--glass-btn-border);
+  box-shadow: var(--glass-specular);
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 14px;
+}
+
+#three-canvas-container {
+  width: 100%;
+  height: 100%;
+  flex: 1;
+}
+
+.canvas-hint {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 7px 18px;
+  border-radius: 999px;
+  background: var(--glass-btn-bg);
+  backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid var(--glass-btn-border);
+  box-shadow: var(--glass-specular);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  z-index: 6;
+}
+
+/* === KOLOM KANAN: PANEL KONTROL === */
+.control-panel {
+  background: var(--bg-secondary, rgba(30, 41, 59, 0.65));
+  backdrop-filter: blur(26px) saturate(180%);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  border: 1px solid var(--glass-btn-border);
+  border-radius: 26px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(120, 120, 135, 0.4) transparent;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
-}
-
-.panel-scroll::-webkit-scrollbar {
-  width: 6px;
-}
-
-.panel-scroll::-webkit-scrollbar-thumb {
-  border-radius: 3px;
-  background: rgba(120, 120, 135, 0.4);
+  box-shadow: var(--glass-specular);
 }
 
 .control-group {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 16px;
-  border: 1px solid var(--glass-border-soft);
-  border-radius: var(--r-lg);
-  background: var(--glass-fill-soft);
-  transition: var(--t-theme);
-  animation: rise-in 0.8s var(--ease-ios) backwards;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-color, rgba(255, 255, 255, 0.1));
 }
 
-.control-group:nth-child(1) { animation-delay: 0.30s; }
-.control-group:nth-child(2) { animation-delay: 0.36s; }
-.control-group:nth-child(3) { animation-delay: 0.42s; }
-.control-group:nth-child(4) { animation-delay: 0.48s; }
-.control-group:nth-child(5) { animation-delay: 0.54s; }
+.control-group:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
 
 .title-row {
   display: flex;
-  align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  align-items: center;
 }
 
 .group-title {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font-size: 13.5px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
+  font-size: 13px;
+  font-weight: 600;
   color: var(--text-primary);
 }
 
-.step-pill {
-  display: inline-grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--accent-soft);
-  color: var(--accent-color);
-  font-size: 12px;
-  font-weight: 700;
-}
-
 .sub-label {
-  margin-top: 2px;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
   color: var(--text-secondary);
+  margin-top: 4px;
 }
 
-.btn-tag {
-  flex-shrink: 0;
-  padding: 5px 12px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent-color);
-  font-size: 11.5px;
-  font-weight: 650;
-  cursor: pointer;
-  transition: transform 0.35s var(--ease-spring), background 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
-}
-
-.btn-tag:hover {
-  background: var(--accent-grad);
-  color: #ffffff;
-  box-shadow: 0 4px 12px var(--accent-glow);
-  transform: translateY(-1px);
-}
-
-.btn-tag:active {
-  transform: scale(0.94);
-  transition-duration: 0.1s;
-}
-
-/* Upload */
+/* Upload Button Liquid Glass */
 .upload-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 14px;
+  padding: 13px 18px;
   border: 1.5px dashed var(--accent-color);
-  border-color: color-mix(in srgb, var(--accent-color) 55%, transparent);
-  border-radius: var(--r-md);
+  border-radius: 999px;
   background: var(--accent-soft);
   color: var(--accent-color);
   font-size: 13px;
-  font-weight: 650;
-  cursor: pointer;
-  transition: transform 0.4s var(--ease-ios), background-color 0.3s ease, border-color 0.3s ease;
-}
-
-.upload-btn svg {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: transform 0.4s var(--ease-spring);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 
 .upload-btn:hover {
-  transform: translateY(-2px);
-  border-color: var(--accent-color);
-}
-
-.upload-btn:hover svg {
-  transform: translateY(-2px);
-}
-
-.upload-btn:active {
-  transform: scale(0.98);
-  transition-duration: 0.1s;
-}
-
-.upload-btn:has(input:focus-visible) {
-  outline: 2px solid var(--accent-color);
-  outline-offset: 2px;
+  transform: var(--lift);
+  background: var(--accent-soft);
+  filter: brightness(1.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 8px 20px var(--accent-glow);
 }
 
 .file-status {
-  overflow: hidden;
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--text-secondary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-align: center;
 }
 
-/* Swatch warna */
+/* Color & Option Buttons Liquid Glass */
 .color-options {
   display: flex;
+  align-items: center;
+  gap: 10px;
   flex-wrap: wrap;
-  gap: 12px;
-  padding: 4px 2px;
+  padding: 4px;
 }
 
+/* Swatch: sama dengan .pv-swatches di beranda, dengan pantulan kaca di dalam */
 .color-btn {
-  position: relative;
-  width: 32px;
-  height: 32px;
-  border: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.6);
   border-radius: 50%;
   cursor: pointer;
-  outline: 2px solid transparent;
-  outline-offset: 2px;
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1), 0 2px 6px rgba(20, 30, 60, 0.15);
-  transition: transform 0.4s var(--ease-spring), outline-color 0.3s ease, outline-offset 0.4s var(--ease-spring);
-}
-
-.color-btn::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 55%);
-  pointer-events: none;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.12),
+    0 0 0 0 transparent,
+    0 0 0 0 transparent,
+    0 3px 8px rgba(20, 30, 60, 0.18);
+  transition: transform 0.5s var(--ease-spring), box-shadow 0.4s var(--ease-ios);
 }
 
 .color-btn:hover {
@@ -430,31 +311,178 @@ body:has(.panel-toggle-input:focus-visible) .panel-toggle {
 
 .color-btn:active {
   transform: scale(0.94);
-  transition-duration: 0.1s;
+  transition-duration: var(--press-duration);
 }
 
 .color-btn.active {
-  outline-color: var(--accent-color);
-  outline-offset: 3px;
+  transform: scale(1.1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.12),
+    0 0 0 2px var(--bg-primary),
+    0 0 0 4px var(--accent-color),
+    0 3px 8px rgba(20, 30, 60, 0.18);
 }
 
-/* Segmented control dengan thumb yang bergeser (memakai class .active dari main.js) */
-.btn-grid-2,
-.btn-grid-3 {
-  position: relative;
+.btn-grid-2 {
   display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.btn-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+/* Tombol opsi: chip kaca rata (varian di dalam panel kaca, seperti navbar beranda) */
+.option-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 12px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--chip-fill);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.option-btn:hover {
+  transform: var(--lift);
+  background: var(--chip-fill-hover);
+}
+
+/* Aktif = .btn-primary beranda (gradien aksen + highlight tepi + glow) */
+.option-btn.active {
+  border-color: transparent;
+  background: var(--accent-grad);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: var(--primary-shadow);
+}
+
+.option-btn.active:hover {
+  filter: brightness(1.06);
+  box-shadow: var(--primary-shadow-hover);
+}
+
+.option-btn.active:active {
+  transform: scale(var(--press-scale));
+}
+
+/* Tag AI: pil aksen lembut seperti .badge / .card-icon beranda */
+.btn-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 13px;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  backdrop-filter: blur(12px) saturate(160%);
+  color: var(--accent-color);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.btn-tag:hover {
+  transform: var(--lift);
+  filter: brightness(1.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 6px 16px var(--accent-glow);
+}
+
+/* Form Inputs Kaca Halus */
+.select-input,
+.text-input,
+.text-input-sm,
+.textarea-input {
+  width: 100%;
+  padding: 10px 13px;
+  border-radius: 12px;
+  border: 1px solid var(--glass-btn-border);
+  background: var(--glass-btn-bg);
+  backdrop-filter: blur(12px);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.06);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  outline: none;
+  transition: var(--smooth-spring);
+}
+
+.select-input:focus,
+.text-input:focus,
+.text-input-sm:focus,
+.textarea-input:focus {
+  border-color: var(--accent-color, #3b82f6);
+  background: var(--glass-btn-hover);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.18);
+}
+
+.textarea-input {
+  resize: vertical;
+}
+
+.badge-inputs {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.panel-footer {
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+/* Primary CTA = .btn-primary beranda (identik) */
+.primary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 13px 22px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent-grad);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  box-shadow: var(--primary-shadow);
+}
+
+.primary-btn:hover {
+  transform: var(--lift);
+  filter: brightness(1.06);
+  box-shadow: var(--primary-shadow-hover);
+}
+
+.primary-btn:active {
+  transform: scale(var(--press-scale));
+}
+
+/* === NAVIGASI TAB LIQUID GLASS === */
+.hidden {
+  display: none !important;
+}
+
+/* Navigasi tab = segmented control kaca (.pv-seg di beranda) */
+.panel-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
   padding: 3px;
   border-radius: 14px;
   background: var(--seg-track);
 }
 
-.btn-grid-2 { grid-template-columns: repeat(2, 1fr); }
-.btn-grid-3 { grid-template-columns: repeat(3, 1fr); }
-
-.option-btn {
-  position: relative;
-  z-index: 1;
-  min-height: 34px;
+.tab-btn {
   padding: 8px 6px;
   border: 0;
   border-radius: 11px;
@@ -462,261 +490,247 @@ body:has(.panel-toggle-input:focus-visible) .panel-toggle {
   color: var(--text-secondary);
   font-size: 12px;
   font-weight: 600;
-  line-height: 1.25;
-  cursor: pointer;
-  transition: color 0.3s var(--ease-ios), background-color 0.3s var(--ease-ios), box-shadow 0.3s var(--ease-ios), transform 0.3s var(--ease-ios);
+  letter-spacing: -0.01em;
+  transition:
+    transform 0.4s var(--ease-ios),
+    background-color 0.35s var(--ease-ios),
+    color 0.3s var(--ease-ios),
+    box-shadow 0.4s var(--ease-ios);
 }
 
-.option-btn:hover {
+.tab-btn:hover {
   color: var(--text-primary);
 }
 
-.option-btn:active {
-  transform: scale(0.96);
-  transition-duration: 0.1s;
+.tab-btn:active {
+  transform: scale(var(--press-scale));
+  transition-duration: var(--press-duration);
 }
 
-.option-btn.active {
+/* Thumb aktif: warna dan bayangan sama dengan --seg-thumb beranda */
+.tab-btn.active {
   background: var(--seg-thumb);
+  color: var(--text-primary);
   box-shadow: var(--seg-thumb-shadow);
-  color: var(--text-primary);
 }
 
-@supports selector(:has(*)) {
-  .btn-grid-2::before,
-  .btn-grid-3::before {
-    content: "";
-    position: absolute;
-    top: 3px;
-    bottom: 3px;
-    left: 3px;
-    border-radius: 11px;
-    background: var(--seg-thumb);
-    box-shadow: var(--seg-thumb-shadow);
-    transition: transform 0.5s var(--ease-spring), background-color 0.5s ease;
-  }
-
-  .btn-grid-2::before { width: calc((100% - 6px) / 2); }
-  .btn-grid-3::before { width: calc((100% - 6px) / 3); }
-
-  .btn-grid-2:has(> .option-btn:nth-child(2).active)::before,
-  .btn-grid-3:has(> .option-btn:nth-child(2).active)::before {
-    transform: translateX(100%);
-  }
-
-  .btn-grid-3:has(> .option-btn:nth-child(3).active)::before {
-    transform: translateX(200%);
-  }
-
-  .option-btn.active {
-    background: transparent;
-    box-shadow: none;
-  }
-}
-
-/* Input, select, textarea */
-.text-input,
-.select-input,
-.textarea-input,
-.text-input-sm {
-  width: 100%;
-  border: 1px solid transparent;
-  border-radius: var(--r-sm);
-  background: var(--field-fill);
-  color: var(--text-primary);
-  font-size: 13px;
-  transition: background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
-}
-
-.text-input,
-.select-input {
-  padding: 11px 14px;
-}
-
-.text-input-sm {
-  padding: 9px 13px;
-  border-radius: 11px;
-  font-size: 12.5px;
-}
-
-.textarea-input {
-  min-height: 88px;
-  padding: 11px 14px;
-  resize: vertical;
-  line-height: 1.5;
-}
-
-.text-input::placeholder,
-.textarea-input::placeholder,
-.text-input-sm::placeholder {
-  color: var(--text-tertiary);
-}
-
-.select-input {
-  padding-right: 38px;
-  appearance: none;
-  -webkit-appearance: none;
-  background-image: var(--select-arrow);
-  background-repeat: no-repeat;
-  background-position: right 14px center;
-  cursor: pointer;
-}
-
-.select-input option {
-  background: var(--option-bg);
-  color: var(--text-primary);
-}
-
-.text-input:focus,
-.select-input:focus,
-.textarea-input:focus,
-.text-input-sm:focus {
-  outline: none;
-  border-color: var(--accent-color);
-  background-color: var(--field-fill-focus);
-  box-shadow: 0 0 0 4px var(--accent-soft);
-}
-
-.badge-inputs {
-  display: flex;
+.tab-content {
+  display: none;
   flex-direction: column;
-  gap: 6px;
+  gap: 14px;
+  animation: fadeSlideIn 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Footer panel dan tombol utama */
-.panel-footer {
-  flex-shrink: 0;
-  padding: 12px 14px 14px;
-  border-top: 1px solid var(--hairline);
-  background: var(--glass-fill-strong);
+.tab-content.active {
+  display: flex;
 }
 
-.primary-btn {
+@keyframes fadeSlideIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Custom Color Picker */
+.custom-color-picker {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1.5px dashed var(--accent-color);
+  background: var(--btn-glass);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
   position: relative;
   overflow: hidden;
-  width: 100%;
-  height: 50px;
-  border: 0;
-  border-radius: 18px;
-  background: var(--accent-grad);
-  color: #ffffff;
+  font-weight: 700;
+  color: var(--accent-color, #3b82f6);
   font-size: 14px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-  cursor: pointer;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -1px 0 rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.12), 0 8px 20px var(--accent-glow);
-  transition: transform 0.4s var(--ease-ios), box-shadow 0.4s var(--ease-ios), filter 0.3s ease;
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  backdrop-filter: blur(12px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), var(--shadow-sm);
+  transition: transform 0.5s var(--ease-spring), background-color 0.3s ease, box-shadow 0.4s var(--ease-ios);
 }
 
-.primary-btn::after {
-  content: "";
+.custom-color-picker:hover {
+  transform: scale(1.12);
+  background: var(--chip-fill-hover);
+}
+
+.custom-color-picker:active {
+  transform: scale(0.94);
+  transition-duration: var(--press-duration);
+}
+
+.custom-color-picker input[type="color"] {
+  position: absolute;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+/* Empty State & Loading Overlay */
+.canvas-empty-state,
+.loading-overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(110deg, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0.38) 50%, rgba(255, 255, 255, 0) 70%);
-  transform: translateX(-120%);
-  transition: transform 0.9s var(--ease-ios);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  padding: 24px;
+  z-index: 5;
+}
+
+.loading-overlay {
+  background: rgba(15, 23, 42, 0.25);
+  backdrop-filter: blur(10px);
+  pointer-events: all;
+  z-index: 20;
+}
+
+.empty-glass-card,
+.loading-glass-card {
+  max-width: 340px;
+  text-align: center;
+  padding: 22px 24px;
+  border-radius: 22px;
+  background: var(--bg-secondary);
+  backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid var(--glass-btn-border);
+  box-shadow: var(--glass-specular);
+}
+
+.empty-glass-card h3 {
+  font-size: 15px;
+  margin-bottom: 6px;
+  color: var(--text-primary);
+}
+
+.empty-glass-card p,
+.loading-glass-card p {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid rgba(59, 130, 246, 0.2);
+  border-top-color: var(--accent-color, #3b82f6);
+  border-radius: 50%;
+  margin: 0 auto 12px;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Toast Notification */
+.toast-container {
+  position: fixed;
+  top: 70px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   pointer-events: none;
 }
 
-.primary-btn:hover {
-  transform: translateY(-2px);
-  filter: brightness(1.05);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 -1px 0 rgba(0, 0, 0, 0.12), 0 2px 4px rgba(0, 0, 0, 0.12), 0 14px 30px var(--accent-glow);
+.toast-item {
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: var(--bg-secondary);
+  backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid var(--glass-btn-border);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 500;
+  box-shadow: var(--glass-specular);
+  animation: fadeSlideIn 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.primary-btn:hover::after {
-  transform: translateX(120%);
+/* Preview Modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(12px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 90;
+  padding: 20px;
 }
 
-.primary-btn:active {
-  transform: scale(0.985);
-  transition-duration: 0.1s;
+.modal-glass-card {
+  width: 100%;
+  max-width: 480px;
+  background: var(--bg-secondary);
+  backdrop-filter: blur(26px) saturate(180%);
+  border: 1px solid var(--glass-btn-border);
+  border-radius: 24px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: var(--glass-specular);
 }
 
-/* Animasi */
-@keyframes dock-in-top {
-  from { opacity: 0; transform: translateY(-26px); }
+.modal-header,
+.modal-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
 }
 
-@keyframes dock-in-right {
-  from { opacity: 0; transform: translateX(44px) scale(0.98); }
+.modal-header h3 {
+  font-size: 15px;
+  color: var(--text-primary);
 }
 
-@keyframes rise-in {
-  from { opacity: 0; transform: translateY(16px); }
+.preview-placeholder-box {
+  padding: 24px;
+  border-radius: 16px;
+  background: var(--glass-btn-bg);
+  border: 1px dashed var(--glass-btn-border);
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-primary);
 }
 
-/* Responsif: panel menjadi bottom sheet di layar kecil */
+.preview-image-wrapper img {
+  width: 100%;
+  border-radius: 16px;
+  display: none;
+}
+
 @media (max-width: 900px) {
-  :root {
-    --gap: 10px;
-    --topbar-h: 54px;
+  .studio-workspace {
+    grid-template-columns: 1fr;
+    height: auto;
   }
-
-  .control-panel {
-    top: auto;
-    left: var(--gap);
-    right: var(--gap);
-    width: auto;
-    height: min(58vh, 560px);
-    height: min(58dvh, 560px);
-    border-radius: 28px;
-    animation-name: dock-in-bottom;
-  }
-
-  .panel-toggle-input:checked ~ .control-panel {
-    transform: translateY(calc(100% + var(--gap) * 2));
-  }
-
-  .canvas-hint {
-    top: calc(var(--gap) * 2 + var(--topbar-h));
-    bottom: auto;
-    max-width: calc(100% - var(--gap) * 2);
-  }
-
-  .text-input,
-  .select-input,
-  .textarea-input,
-  .text-input-sm {
-    font-size: 16px;
+  .canvas-area {
+    min-height: 380px;
   }
 }
 
-@keyframes dock-in-bottom {
-  from { opacity: 0; transform: translateY(44px); }
-}
-
-@media (max-width: 560px) {
-  .back-text,
-  .divider,
-  .studio-title-text {
-    display: none;
-  }
-
-  .back-link {
-    padding: 0 8px;
-  }
-
-  .btn-outline-sm {
-    min-width: 0;
-  }
-
-  #theme-toggle {
-    min-width: 0;
-    padding: 0 12px;
-  }
-
-  .panel-toggle span {
-    display: none;
-  }
-
-  .panel-toggle {
-    padding: 0 11px;
-  }
-
-  .canvas-hint {
-    font-size: 11px;
-    line-height: 1.35;
-    border-radius: 18px;
-  }
+/* Jaga fokus keyboard tetap terlihat pada kontrol kaca */
+.btn-outline-sm:focus-visible,
+.option-btn:focus-visible,
+.tab-btn:focus-visible,
+.btn-tag:focus-visible,
+.upload-btn:focus-visible,
+.primary-btn:focus-visible,
+.color-btn:focus-visible,
+.back-link:focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: 2px;
 }
