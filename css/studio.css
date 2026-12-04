@@ -168,13 +168,13 @@ body {
 
 /* === KOLOM KIRI: KANVAS 3D === */
 .canvas-area {
-  position: relative;
+  position: relative !important;
   border-radius: 26px;
   background: var(--bg-secondary, rgba(30, 41, 59, 0.45));
   backdrop-filter: blur(22px) saturate(160%);
   border: 1px solid var(--glass-btn-border);
   box-shadow: var(--glass-specular);
-  overflow: hidden;
+  overflow: hidden !important;
   display: flex;
   flex-direction: column;
 }
@@ -204,6 +204,8 @@ body {
 
 /* === KOLOM KANAN: PANEL KONTROL === */
 .control-panel {
+  position: relative;
+  z-index: 10;
   background: var(--bg-secondary, rgba(30, 41, 59, 0.65));
   backdrop-filter: blur(26px) saturate(180%);
   -webkit-backdrop-filter: blur(26px) saturate(180%);
@@ -468,11 +470,6 @@ body {
 }
 
 /* === NAVIGASI TAB LIQUID GLASS === */
-.hidden {
-  display: none !important;
-}
-
-/* Navigasi tab = segmented control kaca (.pv-seg di beranda) */
 .panel-tabs {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -666,11 +663,13 @@ body {
   justify-content: center;
   z-index: 90;
   padding: 20px;
+  overflow-y: auto;
 }
 
 .modal-glass-card {
   width: 100%;
   max-width: 480px;
+  max-height: calc(100vh - 40px);
   background: var(--bg-secondary);
   backdrop-filter: blur(26px) saturate(180%);
   border: 1px solid var(--glass-btn-border);
@@ -680,6 +679,7 @@ body {
   flex-direction: column;
   gap: 16px;
   box-shadow: var(--glass-specular);
+  overflow-y: auto;
 }
 
 .modal-header,
@@ -733,4 +733,13 @@ body {
 .back-link:focus-visible {
   outline: 2px solid var(--accent-color);
   outline-offset: 2px;
+}
+
+.hidden,
+.modal-backdrop.hidden,
+.loading-overlay.hidden,
+.canvas-empty-state.hidden {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
 }

@@ -435,12 +435,22 @@ function showPosterPreview(canvas) {
     currentPosterCanvas = preview;
   } else {
     currentPosterCanvas = canvas;
+    const previewImage = document.getElementById('preview-result-img');
+    if (previewImage) {
+      previewImage.src = canvas.toDataURL('image/png');
+      previewImage.style.display = 'block';
+      document.getElementById('preview-placeholder-box')?.classList.add('hidden');
+    }
   }
 
   const dialog = document.getElementById('poster-preview-dialog');
-  if (!dialog) return;
-  if (typeof dialog.showModal === 'function' && !dialog.open) dialog.showModal();
-  else dialog.setAttribute('open', '');
+  if (dialog) {
+    if (typeof dialog.showModal === 'function' && !dialog.open) dialog.showModal();
+    else dialog.setAttribute('open', '');
+    return;
+  }
+
+  document.getElementById('preview-modal')?.classList.remove('hidden');
 }
 
 /**

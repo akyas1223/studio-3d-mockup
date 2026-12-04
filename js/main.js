@@ -30,7 +30,7 @@ const fileNameDisplay = document.getElementById('file-name');
 
 async function loadModel(source, fileName, statusName = fileName) {
   stlInput.disabled = true;
-  sampleModelSelect.disabled = true;
+  if (sampleModelSelect) sampleModelSelect.disabled = true;
   fileNameDisplay.textContent = `Memuat: ${statusName}`;
 
   try {
@@ -43,6 +43,7 @@ async function loadModel(source, fileName, statusName = fileName) {
     studioState.hasModel = true;
     studioState.fileName = fileName;
     fileNameDisplay.textContent = `Aktif: ${statusName}`;
+    document.getElementById('canvas-empty-state')?.classList.add('hidden');
 
     const cleanTitle = fileName.replace(/\.stl$/i, '').replace(/[-_]/g, ' ');
     document.getElementById('product-title').value = cleanTitle;
@@ -55,32 +56,35 @@ async function loadModel(source, fileName, statusName = fileName) {
     alert(error.message);
   } finally {
     stlInput.disabled = false;
-    sampleModelSelect.disabled = false;
+    if (sampleModelSelect) sampleModelSelect.disabled = false;
     stlInput.value = '';
-    if (typeof source === 'string') sampleModelSelect.value = '';
+    if (typeof source === 'string' && sampleModelSelect) sampleModelSelect.value = '';
   }
 }
 
 stlInput.addEventListener('change', (event) => {
   const file = event.target.files[0];
   if (!file) return;
-  sampleModelSelect.value = '';
+  if (sampleModelSelect) sampleModelSelect.value = '';
   console.log('[UI -> 3D Engine] Memuat file STL:', file.name);
   loadModel(file, file.name);
 });
 
-sampleModelSelect.addEventListener('change', () => {
-  const url = sampleModelSelect.value;
-  if (!url) return;
+if (sampleModelSelect) {
+  sampleModelSelect.addEventListener('change', () => {
+    const url = sampleModelSelect.value;
+    if (!url) return;
 
-  const option = sampleModelSelect.selectedOptions[0];
-  const fileName = option.dataset.modelName || url.split('/').pop();
-  console.log('[UI -> 3D Engine] Memuat model sampel:', url);
-  loadModel(url, fileName, `Sampel: ${option.textContent.trim()}`);
-});
+    const option = sampleModelSelect.selectedOptions[0];
+    const fileName = option.dataset.modelName || url.split('/').pop();
+    console.log('[UI -> 3D Engine] Memuat model sampel:', url);
+    loadModel(url, fileName, `Sampel: ${option.textContent.trim()}`);
+  });
+}
 
 // 2. Pilihan Warna Filamen
 const colorButtons = document.querySelectorAll('.color-btn');
+const customColorInput = document.getElementById('custom-color-input');
 colorButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
     colorButtons.forEach(b => b.classList.remove('active'));
@@ -88,6 +92,12 @@ colorButtons.forEach((btn) => {
     studioState.color = btn.dataset.color;
     threeStudio.setColor(studioState.color);
   });
+});
+
+customColorInput?.addEventListener('input', () => {
+  colorButtons.forEach((btn) => btn.classList.remove('active'));
+  studioState.color = customColorInput.value;
+  threeStudio.setColor(studioState.color);
 });
 
 // 3. Pilihan Jenis Bahan (Matte, Glossy, Metallic)
@@ -235,7 +245,7 @@ generateBtn.addEventListener('click', async () => {
   }
 });
 
-document.getElementById('download-btn').addEventListener('click', () => {
+document.getElementById('download-png-btn').addEventListener('click', () => {
   try {
     downloadPosterPNG();
   } catch (error) {
@@ -244,10 +254,12 @@ document.getElementById('download-btn').addEventListener('click', () => {
   }
 });
 
-document.getElementById('poster-preview-close').addEventListener('click', () => {
-  const previewDialog = document.getElementById('poster-preview-dialog');
-  if (previewDialog.open && typeof previewDialog.close === 'function') previewDialog.close();
-  else previewDialog.removeAttribute('open');
+const previewModal = document.getElementById('preview-modal');
+document.getElementById('close-modal-btn').addEventListener('click', () => {
+  previewModal.classList.add('hidden');
+});
+document.getElementById('edit-again-btn').addEventListener('click', () => {
+  previewModal.classList.add('hidden');
 });
 
 // Navigasi 3 Tab Panel Kanan (UI Polish)
@@ -258,11 +270,4 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
     btn.classList.add('active');
     document.getElementById(btn.dataset.tab)?.classList.add('active');
   });
-});
-
-// Sembunyikan Empty State saat file .STL diunggah
-document.getElementById('stl-upload')?.addEventListener('change', (e) => {
-  if (e.target.files[0]) {
-    document.getElementById('canvas-empty-state')?.classList.add('hidden');
-  }
 });
