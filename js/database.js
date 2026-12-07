@@ -4,6 +4,7 @@
 
 const DB_KEYS = {
   THEME: 'studio-theme', // Sinkron dengan js/theme.js
+<<<<<<< Updated upstream
   HISTORY: 'studio3d_catalog_history_v1',
   GEMINI_KEY: 'studio_gemini_api_key_v1'
 };
@@ -33,6 +34,18 @@ const PRESET_PROMPTS = {
   'festive-gift': '45-degree flat-lay product photography on soft cream knit fabric and warm wood table, festive bokeh lights in background, bright commercial lighting, empty center surface',
   'minimal-pastel': 'Minimalist pastel tabletop surface photography, soft natural window sunlight and gentle shadows, clean bright e-commerce studio background, empty center space',
   'desk-setup': '45-degree modern clean desk surface photography with blurred mechanical keyboard in background, soft ambient daylight, commercial product shot, empty center surface'
+=======
+  HISTORY: 'studio3d_catalog_history_v1'
+};
+
+const MAX_STL_SIZE_MB = 50; // Batas aman ukuran file .stl di browser
+
+const PRESET_PROMPTS = {
+  'cozy-wood': 'Warm wooden tabletop, soft bokeh lights, cozy studio ambiance, natural shadows',
+  'festive-gift': 'Soft pastel fabric backdrop, subtle gift box accents, warm studio lighting, clean composition',
+  'minimal-pastel': 'Minimalist pastel studio pedestal, soft diffused lighting, clean modern product aesthetic',
+  'desk-setup': 'Modern clean desk setup, soft ambient lighting, subtle depth of field, commercial product shot'
+>>>>>>> Stashed changes
 };
 
 // ---------------------------------------------------------
@@ -131,7 +144,11 @@ export async function generateSceneSuggestion(fileName, presetValue = 'custom') 
   const cleanName = formatModelLabel(fileName);
   const presetHint = PRESET_PROMPTS[presetValue] ? `Gaya acuan: ${PRESET_PROMPTS[presetValue]}.` : '';
 
+<<<<<<< Updated upstream
   const prompt = `Kamu adalah art director foto produk e-commerce. Buat 1 deskripsi prompt latar belakang foto produk 3D untuk objek "${cleanName}". ${presetHint} Gunakan sudut pandang 45-degree tabletop atau flat-lay surface (bukan pedestal kecil) dengan pencahayaan studio cerah-hangat dan area tengah kosong untuk meletakkan produk. Tulis ringkas dalam bahasa Inggris (maksimal 28 kata), tanpa teks di gambar.`;
+=======
+  const prompt = `Kamu adalah art director foto produk e-commerce. Buat 1 deskripsi prompt suasana latar belakang foto produk 3D untuk objek "${cleanName}". ${presetHint} Tulis ringkas dalam bahasa Inggris (maksimal 25 kata), fokus pada pencahayaan, permukaan, dan suasana tanpa teks di gambar. Jangan beri penjelasan tambahan.`;
+>>>>>>> Stashed changes
 
   try {
     const res = await fetch(`https://text.pollinations.ai/${encodeURIComponent(prompt)}`);
@@ -149,17 +166,26 @@ export async function generateProductCopywriting(fileName, existingPrompt = '') 
   const cleanName = formatModelLabel(fileName);
   const contextLine = existingPrompt ? `Suasana foto: ${existingPrompt}.` : '';
 
+<<<<<<< Updated upstream
   const prompt = `Buatkan konsep katalog produk cetak 3D dalam Bahasa Indonesia untuk objek "${cleanName}". ${contextLine}
 Balas HANYA dengan format persis 6 baris berikut tanpa nomor atau tanda kutip:
+=======
+  const prompt = `Buatkan copywriting katalog produk cetak 3D dalam Bahasa Indonesia untuk objek "${cleanName}". ${contextLine}
+Balas HANYA dengan format persis 5 baris berikut tanpa nomor atau tanda kutip:
+>>>>>>> Stashed changes
 JUDUL: <maksimal 4 kata menarik>
 SUBJUDUL: <1 kalimat singkat menarik>
 BADGE1: <maksimal 2 kata keunggulan>
 BADGE2: <maksimal 2 kata keunggulan>
+<<<<<<< Updated upstream
 BADGE3: <maksimal 2 kata keunggulan>
 GAYA: <pilih tepat satu kata: playful atau clean>`;
 
   const inferStyleFromText = (text) =>
     /\b(minimal|clean|modern|desk|meja kerja|monochrome|elegan|profesional)\b/i.test(text) ? 'clean' : 'playful';
+=======
+BADGE3: <maksimal 2 kata keunggulan>`;
+>>>>>>> Stashed changes
 
   try {
     const res = await fetch(`https://text.pollinations.ai/${encodeURIComponent(prompt)}`);
@@ -171,6 +197,7 @@ GAYA: <pilih tepat satu kata: playful atau clean>`;
       return match && match[1].trim() ? match[1].trim() : fallback;
     };
 
+<<<<<<< Updated upstream
     const rawStyle = extractField('GAYA', '').toLowerCase();
     const style = rawStyle.includes('clean')
       ? 'clean'
@@ -178,6 +205,8 @@ GAYA: <pilih tepat satu kata: playful atau clean>`;
         ? 'playful'
         : inferStyleFromText(existingPrompt);
 
+=======
+>>>>>>> Stashed changes
     return {
       title: extractField('JUDUL', cleanName),
       subtitle: extractField('SUBJUDUL', 'Desain presisi untuk kebutuhan harian & koleksi'),
@@ -185,21 +214,30 @@ GAYA: <pilih tepat satu kata: playful atau clean>`;
         extractField('BADGE1', 'Presisi 3D'),
         extractField('BADGE2', 'Siap Pakai'),
         extractField('BADGE3', 'Desain Unik')
+<<<<<<< Updated upstream
       ],
       style
+=======
+      ]
+>>>>>>> Stashed changes
     };
   } catch (err) {
     console.warn('Fallback Copywriting AI aktif:', err.message);
     return {
       title: cleanName,
       subtitle: 'Produk 3D custom dengan detail rapi dan tampilan modern',
+<<<<<<< Updated upstream
       badges: ['Presisi 3D', 'Kualitas Rapi', 'Siap Kirim'],
       style: inferStyleFromText(existingPrompt)
+=======
+      badges: ['Presisi 3D', 'Kualitas Rapi', 'Siap Kirim']
+>>>>>>> Stashed changes
     };
   }
 }
 
 // ---------------------------------------------------------
+<<<<<<< Updated upstream
 // 4. ANALISIS PROMPT GRATIS DENGAN GEMINI 2.5 FLASH (Free Tier)
 // ---------------------------------------------------------
 export function inferCatalogFromPrompt(prompt = '', fileName = '') {
@@ -354,6 +392,10 @@ export async function generateProductPhotoWithGemini({
   return `data:${outMime};base64,${imagePart.inlineData.data}`;
 }
 
+=======
+// 4. GENERATOR GAMBAR LATAR AI (Untuk js/poster-maker.js)
+// ---------------------------------------------------------
+>>>>>>> Stashed changes
 export function buildAIBackgroundURL(scenePrompt, ratio = '1:1') {
   const basePrompt = (scenePrompt || '').trim() || 'Minimalist studio product display, soft lighting, clean background';
   const isStory = ratio === '9:16';
@@ -361,7 +403,11 @@ export function buildAIBackgroundURL(scenePrompt, ratio = '1:1') {
   const height = isStory ? 1920 : 1024;
   const seed = Math.floor(Math.random() * 100000);
 
+<<<<<<< Updated upstream
   const fullPrompt = `${basePrompt}, 45-degree tabletop commercial photography, empty clear surface in center for product placement, clean upper area, soft diffused lighting, no text, no watermark, no logo`;
+=======
+  const fullPrompt = `${basePrompt}, empty center space for product mockup, high resolution commercial photography, no text, no watermark`;
+>>>>>>> Stashed changes
   return `https://image.pollinations.ai/prompt/${encodeURIComponent(fullPrompt)}?width=${width}&height=${height}&seed=${seed}&nologo=true`;
 }
 
@@ -379,9 +425,12 @@ export function loadImageElement(url) {
 // 5. BINDING OTOMATIS KE ELEMEN studio.html
 // ---------------------------------------------------------
 function initStudioDatabaseBindings() {
+<<<<<<< Updated upstream
   // Jika main.js sudah mengelola event tombol AI & validasi file, hindari listener ganda
   if (window.__studioMainHandlesAI) return;
 
+=======
+>>>>>>> Stashed changes
   const stlInput = document.getElementById('stl-upload');
   const fileNameEl = document.getElementById('file-name');
   const suggestBtn = document.getElementById('ai-suggest-btn');
@@ -481,12 +530,15 @@ window.StudioDB = {
   getCatalogHistory,
   saveCatalogHistory,
   clearCatalogHistory,
+<<<<<<< Updated upstream
   getGeminiApiKey,
   setGeminiApiKey,
   clearGeminiApiKey,
   inferCatalogFromPrompt,
   analyzePromptWithGemini,
   generateProductPhotoWithGemini,
+=======
+>>>>>>> Stashed changes
   validateStlFile,
   generateSceneSuggestion,
   generateProductCopywriting,
