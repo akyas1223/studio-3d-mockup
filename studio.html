@@ -38,6 +38,10 @@
       <h1 class="studio-title">3D Product Studio</h1>
     </div>
     <div class="topbar-right">
+      <button type="button" id="gemini-key-btn" class="btn-outline-sm key-pill-btn" title="Atur Google Gemini API Key">
+        <span id="gemini-key-dot" class="key-dot" aria-hidden="true"></span>
+        API Key
+      </button>
       <button type="button" id="history-btn" class="btn-outline-sm">Riwayat</button>
       <div id="auth-nav-slot" class="auth-nav-slot">
         <button type="button" id="auth-open-btn" class="btn-outline-sm">Masuk</button>
@@ -159,48 +163,11 @@
         </section>
       </div>
 
-      <!-- TAB 3: Katalog AI -->
+      <!-- TAB 3: Katalog AI (Hanya 1 Kotak Prompt) -->
       <div class="tab-content" id="tab-catalog">
         <section class="control-group">
-          <div class="title-row">
-            <label class="group-title">Suasana AI</label>
-            <button type="button" id="ai-suggest-btn" class="btn-tag">Saran AI</button>
-          </div>
-          
-          <select id="scene-preset" class="select-input">
-            <option value="custom" selected>Pilih Preset Suasana...</option>
-            <option value="cozy-wood">Meja Kayu & Bokeh</option>
-            <option value="festive-gift">Kado & Kain Lembut</option>
-            <option value="minimal-pastel">Pastel Minimalis</option>
-            <option value="desk-setup">Meja Kerja Modern</option>
-          </select>
-
-          <textarea id="ai-prompt" class="textarea-input" rows="2" placeholder="Deskripsi latar foto produk..."></textarea>
-        </section>
-
-        <section class="control-group">
-          <div class="title-row">
-            <label class="group-title">Teks Katalog</label>
-            <button type="button" id="ai-copywrite-btn" class="btn-tag">Buat Teks AI</button>
-          </div>
-
-          <input type="text" id="product-title" class="text-input" placeholder="Nama produk">
-          <input type="text" id="product-subtitle" class="text-input" placeholder="Tagline singkat">
-
-          <div class="badge-inputs">
-            <input type="text" id="badge-1" class="text-input-sm" placeholder="Keunggulan 1">
-            <input type="text" id="badge-2" class="text-input-sm" placeholder="Keunggulan 2">
-            <input type="text" id="badge-3" class="text-input-sm" placeholder="Keunggulan 3">
-          </div>
-
-          <div class="btn-grid-2" id="style-options">
-            <button type="button" class="option-btn active" data-style="playful">Playful 3D</button>
-            <button type="button" class="option-btn" data-style="clean">Modern Clean</button>
-          </div>
-          <div class="btn-grid-2" id="ratio-options">
-            <button type="button" class="option-btn active" data-ratio="1:1">1:1 Feed</button>
-            <button type="button" class="option-btn" data-ratio="9:16">9:16 Story</button>
-          </div>
+          <label class="group-title" for="ai-prompt">Prompt Foto Produk AI</label>
+          <textarea id="ai-prompt" class="textarea-input prompt-hero-input" rows="4" placeholder="Deskripsikan suasana atau latar foto produk yang Anda inginkan..."></textarea>
         </section>
       </div>
 
@@ -246,6 +213,29 @@
         <button type="button" id="close-history-btn" class="btn-outline-sm">Tutup</button>
       </div>
       <div id="history-list" class="history-list"></div>
+    </div>
+  </div>
+
+  <!-- Modal Pengaturan Google Gemini API Key -->
+  <div id="gemini-key-modal" class="auth-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gemini-key-title">
+    <div class="auth-modal-card">
+      <div class="auth-modal-header">
+        <h3 id="gemini-key-title">Google Gemini API Key</h3>
+        <button type="button" id="close-gemini-key-btn" class="auth-close-btn">Tutup</button>
+      </div>
+      <p class="key-modal-desc">
+        Masukkan API Key dari <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> agar AI dapat menggabungkan model 3D Anda langsung dengan foto produk. Key hanya disimpan di browser Anda.
+      </p>
+      <form id="gemini-key-form" class="auth-form">
+        <div class="auth-field">
+          <label for="gemini-key-input">Gemini API Key</label>
+          <input type="password" id="gemini-key-input" placeholder="Masukkan Gemini API Key Anda..." autocomplete="off" required>
+        </div>
+        <div class="key-modal-actions">
+          <button type="button" id="clear-gemini-key-btn" class="btn-outline-sm">Hapus Key</button>
+          <button type="submit" class="auth-submit-btn">Simpan API Key</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -295,6 +285,7 @@
   </div>
 
   <script src="js/theme.js"></script>
+  <script type="module" src="js/database.js"></script>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

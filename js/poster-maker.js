@@ -67,45 +67,160 @@ export function loadImage(source) {
   });
 }
 
-/** Draws an image using object-fit: cover geometry. */
-function drawCover(context, image, width, height) {
-  const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
+/** Draws an image using object-fit: cover geometry, optionally cropping bottom watermark strip. */
+function drawCover(context, image, width, height, cropBottomRatio = 0) {
+  const usableHeight = image.naturalHeight * (1 - cropBottomRatio);
+  const scale = Math.max(width / image.naturalWidth, height / usableHeight);
   const drawWidth = image.naturalWidth * scale;
-  const drawHeight = image.naturalHeight * scale;
-  context.drawImage(image, (width - drawWidth) / 2, (height - drawHeight) / 2, drawWidth, drawHeight);
+  const drawHeight = usableHeight * scale;
+  context.drawImage(
+    image,
+    0, 0, image.naturalWidth, usableHeight,
+    (width - drawWidth) / 2, (height - drawHeight) / 2, drawWidth, drawHeight
+  );
 }
 
-/** Draws a studio gradient background when no usable scene image is available. */
-function drawFallbackBackground(context, width, height, scenePrompt = '') {
-  const prompt = scenePrompt.toLowerCase();
-  let colors = ['#e5dafa', '#d7e7f5', '#c5d8e8'];
-  if (/\b(cozy|warm|wood|golden|hangat|kayu)\b/.test(prompt)) {
-    colors = ['#f5dfc2', '#e7c99f', '#c7a582'];
-  } else if (/\b(festive|gift|pink|rose|kado|hadiah)\b/.test(prompt)) {
-    colors = ['#f8e1e9', '#f4d9c7', '#dfc7df'];
-  } else if (/\b(desk|modern|keyboard|tech|meja kerja)\b/.test(prompt)) {
-    colors = ['#d8e5f2', '#b9c9de', '#899bb5'];
+/** Estimates perceived brightness (0-255) of a region on the canvas. */
+function getRegionBrightness(context, x, y, w, h) {
+  try {
+    const data = context.getImageData(
+      Math.max(0, Math.round(x)),
+      Math.max(0, Math.round(y)),
+      Math.max(1, Math.round(w)),
+      Math.max(1, Math.round(h))
+    ).data;
+    let sum = 0;
+    let count = 0;
+    const step = 16 * 4;
+    for (let i = 0; i < data.length; i += step) {
+      sum += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+      count += 1;
+    }
+    return count > 0 ? sum / count : 180;
+  } catch {
+    return 180;
+  }
+}
+
+/** Detects Pollinations "Busy right now" placeholder banner (flat solid top & bottom bands). */
+function isPlaceholderErrorImage(image) {
+  try {
+    const probe = document.createElement('canvas');
+    probe.width = 64;
+    probe.height = 64;
+    const ctx = probe.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return false;
+    ctx.drawImage(image, 0, 0, 64, 64);
+
+    const isFlatRow = (y) => {
+      const row = ctx.getImageData(0, y, 64, 1).data;
+      const r0 = row[0];
+      const g0 = row[1];
+      const b0 = row[2];
+      for (let i = 4; i < row.length; i += 4) {
+        if (Math.abs(row[i] - r0) > 4 || Math.abs(row[i + 1] - g0) > 4 || Math.abs(row[i + 2] - b0) > 4) {
+          return false;
+        }
+      }
+      return true;
+    };
+
+    return isFlatRow(2) && isFlatRow(61);
+  } catch {
+    return false;
+  }
+}
+
+/** Draws an HD procedural studio background (tabletop, wood grain, bokeh, or studio spotlight). */
+function drawFallbackBackground(context, width, height, scenePrompt = '', sceneType = '') {
+  const prompt = `${sceneType} ${scenePrompt}`.toLowerCase();
+  let mode = 'minimal-pastel';
+  if (sceneType && ['warm-wood', 'festive-bokeh', 'minimal-pastel', 'modern-desk', 'studio-dark'].includes(sceneType)) {
+    mode = sceneType;
+  } else if (/\b(cozy|warm|wood|golden|hangat|kayu|sore)\b/.test(prompt)) {
+    mode = 'warm-wood';
+  } else if (/\b(festive|gift|natal|christmas|bokeh|kado|hadiah)\b/.test(prompt)) {
+    mode = 'festive-bokeh';
+  } else if (/\b(desk|modern|keyboard|tech|kerja|setup)\b/.test(prompt)) {
+    mode = 'modern-desk';
+  } else if (/\b(dark|gelap|dramatis|dramatic|luxury|mewah)\b/.test(prompt)) {
+    mode = 'studio-dark';
   }
 
-  const gradient = context.createLinearGradient(0, 0, width * 0.9, height);
-  gradient.addColorStop(0, colors[0]);
-  gradient.addColorStop(0.48, colors[1]);
-  gradient.addColorStop(1, colors[2]);
-  context.fillStyle = gradient;
-  context.fillRect(0, 0, width, height);
+  const palettes = {
+    'warm-wood': { top: '#3c2415', mid: '#7c4d2b', floorTop: '#b67d4e', floorBot: '#8b5730', glow: 'rgba(255, 205, 130, 0.55)', bokeh: 'rgba(255, 214, 138, 0.32)' },
+    'festive-bokeh': { top: '#4a1c24', mid: '#84343e', floorTop: '#e7c6a5', floorBot: '#c79b76', glow: 'rgba(255, 224, 166, 0.58)', bokeh: 'rgba(255, 232, 175, 0.36)' },
+    'minimal-pastel': { top: '#dde7f8', mid: '#edf2fb', floorTop: '#f8fafc', floorBot: '#e2e8f0', glow: 'rgba(255, 255, 255, 0.85)', bokeh: 'rgba(255, 255, 255, 0.45)' },
+    'modern-desk': { top: '#1e293b', mid: '#334155', floorTop: '#475569', floorBot: '#1e293b', glow: 'rgba(125, 185, 255, 0.38)', bokeh: 'rgba(96, 165, 250, 0.22)' },
+    'studio-dark': { top: '#090d16', mid: '#141b2d', floorTop: '#1e293b', floorBot: '#090d16', glow: 'rgba(148, 187, 255, 0.35)', bokeh: 'rgba(165, 180, 252, 0.18)' }
+  };
+  const pal = palettes[mode];
+  const horizon = height * 0.62;
 
-  const glow = context.createRadialGradient(width * 0.7, height * 0.3, 10, width * 0.7, height * 0.3, width * 0.72);
-  glow.addColorStop(0, 'rgba(255,255,255,0.82)');
-  glow.addColorStop(1, 'rgba(255,255,255,0)');
-  context.fillStyle = glow;
-  context.fillRect(0, 0, width, height);
+  // Latar belakang atas (dinding/ruang)
+  const wallGrad = context.createLinearGradient(0, 0, 0, horizon);
+  wallGrad.addColorStop(0, pal.top);
+  wallGrad.addColorStop(1, pal.mid);
+  context.fillStyle = wallGrad;
+  context.fillRect(0, 0, width, horizon + 4);
 
-  const horizon = height * 0.74;
-  const floor = context.createLinearGradient(0, horizon, 0, height);
-  floor.addColorStop(0, 'rgba(255,255,255,0.08)');
-  floor.addColorStop(1, 'rgba(255,255,255,0.62)');
-  context.fillStyle = floor;
+  // Efek bokeh lembut di area atas
+  if (mode === 'warm-wood' || mode === 'festive-bokeh' || mode === 'modern-desk') {
+    const spots = [
+      [0.14, 0.22, 0.08], [0.28, 0.14, 0.055], [0.76, 0.18, 0.095],
+      [0.88, 0.34, 0.065], [0.18, 0.44, 0.07], [0.64, 0.38, 0.05]
+    ];
+    spots.forEach(([sx, sy, sr]) => {
+      const cx = width * sx;
+      const cy = height * sy;
+      const r = width * sr;
+      const bg = context.createRadialGradient(cx, cy, r * 0.1, cx, cy, r);
+      bg.addColorStop(0, pal.bokeh);
+      bg.addColorStop(0.7, pal.bokeh.replace(/[\d.]+\)$/, '0.08)'));
+      bg.addColorStop(1, 'rgba(255,255,255,0)');
+      context.fillStyle = bg;
+      context.beginPath();
+      context.arc(cx, cy, r, 0, Math.PI * 2);
+      context.fill();
+    });
+  }
+
+  // Permukaan meja / lantai studio
+  const floorGrad = context.createLinearGradient(0, horizon, 0, height);
+  floorGrad.addColorStop(0, pal.floorTop);
+  floorGrad.addColorStop(1, pal.floorBot);
+  context.fillStyle = floorGrad;
   context.fillRect(0, horizon, width, height - horizon);
+
+  // Serat kayu halus untuk mode warm-wood
+  if (mode === 'warm-wood') {
+    context.save();
+    context.strokeStyle = 'rgba(55, 28, 10, 0.14)';
+    context.lineWidth = 2;
+    for (let i = 0; i < 18; i += 1) {
+      const y = horizon + ((height - horizon) * (i + 0.5)) / 18;
+      context.beginPath();
+      context.moveTo(0, y);
+      context.bezierCurveTo(width * 0.33, y + (i % 2 === 0 ? 6 : -6), width * 0.66, y + (i % 2 === 0 ? -5 : 5), width, y);
+      context.stroke();
+    }
+    context.restore();
+  }
+
+  // Spotlight lembut di belakang & bawah produk
+  const spotGrad = context.createRadialGradient(width * 0.5, height * 0.56, 10, width * 0.5, height * 0.56, width * 0.62);
+  spotGrad.addColorStop(0, pal.glow);
+  spotGrad.addColorStop(1, 'rgba(255,255,255,0)');
+  context.fillStyle = spotGrad;
+  context.fillRect(0, 0, width, height);
+
+  // Garis horizon halus
+  const horizonGlow = context.createLinearGradient(0, horizon - 12, 0, horizon + 12);
+  horizonGlow.addColorStop(0, 'rgba(0,0,0,0)');
+  horizonGlow.addColorStop(0.5, 'rgba(0,0,0,0.12)');
+  horizonGlow.addColorStop(1, 'rgba(0,0,0,0)');
+  context.fillStyle = horizonGlow;
+  context.fillRect(0, horizon - 12, width, 24);
 }
 
 function roundedRect(context, x, y, width, height, radius) {
@@ -211,44 +326,69 @@ function drawWrappedText(context, text, x, y, options) {
 
 function drawTitle(context, title, subtitle, width, height, style) {
   const isStory = height > width;
-  const titleTop = height * (isStory ? 0.075 : 0.065);
-  const titleHeight = height * (isStory ? 0.145 : 0.19);
+  const titleTop = height * (isStory ? 0.065 : 0.055);
+  const titleHeight = height * (isStory ? 0.135 : 0.165);
   const titleX = width / 2;
   const playful = style === 'playful';
+  const topBrightness = getRegionBrightness(context, width * 0.1, titleTop, width * 0.8, titleHeight);
+  const isDarkBg = topBrightness < 145;
+
   const titleOptions = {
-    maxWidth: width * 0.84,
+    maxWidth: width * 0.86,
     maxHeight: titleHeight,
     fontFamily: playful ? '"Trebuchet MS", Arial, sans-serif' : 'Arial, sans-serif',
-    fontWeight: playful ? '900' : '750',
-    baseSize: width * (playful ? 0.078 : 0.064),
+    fontWeight: playful ? '900' : '800',
+    baseSize: width * (playful ? 0.078 : 0.066),
     minSize: width * 0.028,
     lineHeightRatio: 1.08,
-    color: playful ? '#ffffff' : '#182230',
-    stroke: playful ? '#5140b8' : null,
-    shadow: playful ? 'rgba(40,31,104,0.34)' : 'rgba(22,34,52,0.12)'
+    color: playful ? '#ffffff' : (isDarkBg ? '#ffffff' : '#141b29'),
+    stroke: playful ? '#1e293b' : (isDarkBg ? 'rgba(10,15,28,0.65)' : 'rgba(255,255,255,0.85)'),
+    shadow: playful ? 'rgba(15,23,42,0.45)' : (isDarkBg ? 'rgba(0,0,0,0.5)' : 'rgba(20,30,50,0.16)')
   };
-  drawWrappedText(context, title, titleX, titleTop + titleHeight / 2, titleOptions);
+  const renderedTitle = drawWrappedText(context, title, titleX, titleTop + titleHeight / 2, titleOptions);
 
   if (subtitle) {
-    const subtitleTop = titleTop + titleHeight * 0.68;
-    drawWrappedText(
-      context,
-      subtitle,
-      titleX,
-      subtitleTop + height * (isStory ? 0.045 : 0.035),
-      {
-        maxWidth: width * 0.78,
-        maxHeight: height * 0.075,
-        fontFamily: 'Arial, sans-serif',
-        fontWeight: '500',
-        baseSize: width * 0.029,
-        minSize: width * 0.018,
-        lineHeightRatio: 1.2,
-        color: playful ? '#514b78' : '#536273',
-        stroke: playful ? 'rgba(255,255,255,0.88)' : null,
-        shadow: playful ? 'rgba(255,255,255,0.35)' : null
-      }
-    );
+    const subCenterY = titleTop + titleHeight / 2 + renderedTitle.height / 2 + height * (isStory ? 0.032 : 0.042);
+    const subMaxWidth = width * 0.78;
+    const fittedSub = fitWrappedText(context, subtitle, {
+      maxWidth: subMaxWidth - width * 0.06,
+      maxHeight: height * 0.065,
+      fontFamily: 'Arial, sans-serif',
+      fontWeight: '700',
+      baseSize: width * 0.026,
+      minSize: width * 0.017,
+      lineHeightRatio: 1.15
+    });
+
+    context.save();
+    context.font = `700 ${fittedSub.size}px Arial, sans-serif`;
+    const longestLine = fittedSub.lines.reduce((max, l) => Math.max(max, context.measureText(l).width), 0);
+    const pillPadX = width * 0.035;
+    const pillPadY = height * 0.012;
+    const pillW = Math.min(subMaxWidth, longestLine + pillPadX * 2);
+    const pillH = fittedSub.lines.length * fittedSub.lineHeight + pillPadY * 2;
+    const pillX = titleX - pillW / 2;
+    const pillY = subCenterY - pillH / 2;
+
+    context.shadowColor = 'rgba(15, 23, 42, 0.28)';
+    context.shadowBlur = 14;
+    context.shadowOffsetY = 4;
+    roundedRect(context, pillX, pillY, pillW, pillH, pillH / 2);
+    context.fillStyle = playful ? '#e11d48' : (isDarkBg ? 'rgba(255,255,255,0.18)' : 'rgba(15,23,42,0.82)');
+    context.fill();
+    context.shadowColor = 'transparent';
+    context.lineWidth = 2;
+    context.strokeStyle = 'rgba(255,255,255,0.55)';
+    context.stroke();
+
+    context.fillStyle = '#ffffff';
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    const startY = subCenterY - ((fittedSub.lines.length - 1) * fittedSub.lineHeight) / 2;
+    fittedSub.lines.forEach((line, idx) => {
+      context.fillText(line, titleX, startY + idx * fittedSub.lineHeight, pillW - pillPadX);
+    });
+    context.restore();
   }
 }
 
@@ -292,24 +432,10 @@ function drawProduct(context, image, width, height) {
   const isStory = height > width;
   const productBox = {
     x: width * 0.08,
-    y: height * (isStory ? 0.27 : 0.28),
+    y: height * (isStory ? 0.27 : 0.29),
     width: width * 0.84,
-    height: height * (isStory ? 0.45 : 0.44)
+    height: height * (isStory ? 0.45 : 0.45)
   };
-  const centerX = width / 2;
-  const shadowY = productBox.y + productBox.height * 0.79;
-
-  const shadow = context.createRadialGradient(
-    centerX, shadowY, width * 0.015,
-    centerX, shadowY, width * 0.3
-  );
-  shadow.addColorStop(0, 'rgba(35,47,63,0.25)');
-  shadow.addColorStop(0.55, 'rgba(35,47,63,0.1)');
-  shadow.addColorStop(1, 'rgba(35,47,63,0)');
-  context.fillStyle = shadow;
-  context.beginPath();
-  context.ellipse(centerX, shadowY, width * 0.29, height * 0.035, 0, 0, Math.PI * 2);
-  context.fill();
 
   const bounds = getVisibleImageBounds(image);
   const source = bounds || { x: 0, y: 0, width: image.naturalWidth, height: image.naturalHeight };
@@ -319,10 +445,34 @@ function drawProduct(context, image, width, height) {
   const x = (width - drawWidth) / 2;
   const y = productBox.y + (productBox.height - drawHeight) / 2;
 
+  // Bayangan kontak tepat di bawah alas objek agar tampak menapak di permukaan
+  const centerX = width / 2;
+  const contactY = y + drawHeight - Math.min(18, drawHeight * 0.035);
+  const rx = Math.max(width * 0.14, drawWidth * 0.44);
+  const ry = Math.max(height * 0.022, drawHeight * 0.075);
+
+  const ambientShadow = context.createRadialGradient(centerX, contactY, rx * 0.1, centerX, contactY, rx * 1.25);
+  ambientShadow.addColorStop(0, 'rgba(12, 18, 30, 0.42)');
+  ambientShadow.addColorStop(0.55, 'rgba(12, 18, 30, 0.18)');
+  ambientShadow.addColorStop(1, 'rgba(12, 18, 30, 0)');
+  context.fillStyle = ambientShadow;
+  context.beginPath();
+  context.ellipse(centerX, contactY, rx * 1.25, ry * 1.4, 0, 0, Math.PI * 2);
+  context.fill();
+
+  const contactShadow = context.createRadialGradient(centerX, contactY, 2, centerX, contactY, rx * 0.85);
+  contactShadow.addColorStop(0, 'rgba(8, 12, 22, 0.55)');
+  contactShadow.addColorStop(0.6, 'rgba(8, 12, 22, 0.22)');
+  contactShadow.addColorStop(1, 'rgba(8, 12, 22, 0)');
+  context.fillStyle = contactShadow;
+  context.beginPath();
+  context.ellipse(centerX, contactY, rx * 0.85, ry * 0.72, 0, 0, Math.PI * 2);
+  context.fill();
+
   context.save();
-  context.shadowColor = 'rgba(31,43,59,0.16)';
-  context.shadowBlur = width * 0.018;
-  context.shadowOffsetY = height * 0.012;
+  context.shadowColor = 'rgba(15,23,42,0.22)';
+  context.shadowBlur = width * 0.02;
+  context.shadowOffsetY = height * 0.01;
   context.drawImage(
     image,
     source.x, source.y, source.width, source.height,
@@ -462,7 +612,6 @@ function showPosterPreview(canvas) {
  */
 export async function generatePoster(options = {}) {
   const settings = getOptionsFromPage(options);
-  if (!settings.title) throw new Error('Judul produk wajib diisi sebelum membuat poster.');
   if (!EXPORT_SIZES[settings.ratio]) throw new RangeError(`Rasio ekspor tidak didukung: ${settings.ratio}`);
   if (!['playful', 'clean'].includes(settings.style)) throw new RangeError(`Gaya poster tidak didukung: ${settings.style}`);
   if (!settings.threeStudio || typeof settings.threeStudio.captureTransparentSnapshot !== 'function') {
@@ -476,36 +625,20 @@ export async function generatePoster(options = {}) {
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Browser tidak dapat membuat kanvas untuk poster.');
 
-  let backgroundSource = settings.backgroundImage;
-  let generatedBgUrl = '';
-
-  if (!backgroundSource && window.StudioDB && settings.scenePrompt) {
-    generatedBgUrl = window.StudioDB.buildAIBackgroundURL(settings.scenePrompt, settings.ratio);
-    backgroundSource = generatedBgUrl;
-  }
-
-  if (backgroundSource) {
-    try {
-      const background = window.StudioDB && typeof window.StudioDB.loadImageElement === 'function'
-        ? await window.StudioDB.loadImageElement(backgroundSource)
-        : await loadImage(backgroundSource);
-      drawCover(context, background, size.width, size.height);
-    } catch (error) {
-      console.warn('[PosterMaker] Latar AI tidak tersedia; menggunakan latar studio.', error);
-      drawFallbackBackground(context, size.width, size.height, settings.scenePrompt);
-    }
-  } else {
-    drawFallbackBackground(context, size.width, size.height, settings.scenePrompt);
-  }
-
   const snapshot = settings.threeStudio.captureTransparentSnapshot();
+
+  // Mode Gratis: Analisis prompt oleh Gemini 2.5 Flash + Latar Studio Prosedural HD
+  drawFallbackBackground(context, size.width, size.height, settings.scenePrompt, options.sceneType || '');
+
   const productImage = await loadImage(snapshot);
-  drawTitle(context, settings.title, settings.subtitle, size.width, size.height, settings.style);
+  if (settings.title) {
+    drawTitle(context, settings.title, settings.subtitle, size.width, size.height, settings.style);
+  }
   drawProduct(context, productImage, size.width, size.height);
   drawBadges(context, Array.isArray(settings.badges) ? settings.badges : [], size.width, size.height, settings.style);
 
   context.save();
-  context.fillStyle = settings.style === 'playful' ? 'rgba(255,255,255,0.76)' : 'rgba(36,50,70,0.58)';
+  context.fillStyle = settings.style === 'playful' ? 'rgba(255,255,255,0.72)' : 'rgba(255,255,255,0.55)';
   context.font = `600 ${Math.round(size.width * 0.014)}px Arial, sans-serif`;
   context.textAlign = 'right';
   context.textBaseline = 'bottom';
@@ -515,18 +648,18 @@ export async function generatePoster(options = {}) {
   if (window.StudioDB && typeof window.StudioDB.saveCatalogHistory === 'function') {
     window.StudioDB.saveCatalogHistory({
       fileName: settings.fileName,
-      title: settings.title,
+      title: settings.title || settings.fileName,
       subtitle: settings.subtitle,
       badges: (Array.isArray(settings.badges) ? settings.badges : []).filter(Boolean),
       prompt: settings.scenePrompt,
-      preset: settings.preset,
+      preset: options.sceneType || settings.preset,
       style: settings.style,
       ratio: settings.ratio,
-      backgroundUrl: generatedBgUrl || (typeof backgroundSource === 'string' ? backgroundSource : '')
+      backgroundUrl: ''
     });
   }
 
-  currentPosterTitle = settings.title;
+  currentPosterTitle = settings.title || settings.fileName || 'product';
   showPosterPreview(canvas);
   return canvas;
 }

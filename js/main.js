@@ -8,6 +8,16 @@ import {
   saveUserProject
 } from './auth-storage.js';
 import { initAuthUI, openAuthModal } from './auth-ui.js';
+import {
+  analyzePromptWithGemini,
+  clearGeminiApiKey,
+  generateProductCopywriting,
+  generateSceneSuggestion,
+  getGeminiApiKey,
+  setGeminiApiKey
+} from './database.js';
+
+window.__studioMainHandlesAI = true;
 
 const studioState = {
   hasModel: false,
@@ -341,48 +351,35 @@ resetCameraBtn?.addEventListener('click', () => {
   setActiveAngle('isometric');
 });
 
-// 6. Pilihan Preset Suasana AI & Tombol Saran Prompt
-const sceneSelect = document.getElementById('scene-preset');
+// 6. Prompt Katalog AI & Otomatisasi Teks Katalog
 const aiPromptInput = document.getElementById('ai-prompt');
-const aiSuggestBtn = document.getElementById('ai-suggest-btn');
 
-sceneSelect?.addEventListener('change', (e) => {
-  studioState.scenePreset = e.target.value;
-  if (aiPromptInput) aiPromptInput.value = promptTemplates[studioState.scenePreset] || '';
-});
+function setActivePosterStyle(style) {
+  const target = style === 'clean' ? 'clean' : 'playful';
+  studioState.posterStyle = target;
+  document.querySelectorAll('#style-options .option-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.style === target);
+  });
+}
 
-aiSuggestBtn?.addEventListener('click', () => {
-  if (!studioState.hasModel) {
-    showToast('Muat model 3D terlebih dahulu.', 'warning');
-    return;
-  }
+async function applyAIConceptToCatalog() {
+  const currentTitle = document.getElementById('product-title')?.value.trim() || '';
+  const currentPrompt = aiPromptInput?.value.trim() || '';
+  const sourceName = studioState.fileName || currentTitle || currentPrompt.slice(0, 40) || 'Produk 3D';
 
-  const keys = Object.keys(promptTemplates);
-  const randomKey = keys[Math.floor(Math.random() * keys.length)];
-  if (sceneSelect) sceneSelect.value = randomKey;
-  studioState.scenePreset = randomKey;
-  if (aiPromptInput) aiPromptInput.value = promptTemplates[randomKey];
-});
-
-// 7. Tombol AI Copywriter Otomatis
-const aiCopywriteBtn = document.getElementById('ai-copywrite-btn');
-aiCopywriteBtn?.addEventListener('click', () => {
-  if (!studioState.hasModel) {
-    showToast('Muat model 3D terlebih dahulu.', 'warning');
-    return;
-  }
-
-  const cleanTitle = studioState.fileName.replace(/\.stl$/i, '').replace(/[-_]/g, ' ');
+  const copy = await generateProductCopywriting(sourceName, currentPrompt);
   const setVal = (id, val) => {
     const el = document.getElementById(id);
-    if (el) el.value = val;
+    if (el) el.value = val || '';
   };
-  setVal('product-title', cleanTitle);
-  setVal('product-subtitle', 'Small Gift, Big Happiness');
-  setVal('badge-1', 'Perfect Gift');
-  setVal('badge-2', 'Lightweight & Portable');
-  setVal('badge-3', 'Precision 3D Print');
-});
+  setVal('product-title', copy.title);
+  setVal('product-subtitle', copy.subtitle);
+  setVal('badge-1', copy.badges?.[0]);
+  setVal('badge-2', copy.badges?.[1]);
+  setVal('badge-3', copy.badges?.[2]);
+  if (copy.style) setActivePosterStyle(copy.style);
+  return copy;
+}
 
 // 8. Pilihan Gaya Tipografi & Rasio Ekspor
 const styleButtons = document.querySelectorAll('#style-options .option-btn');
@@ -403,7 +400,7 @@ ratioButtons.forEach((btn) => {
   });
 });
 
-// 9. Tombol Generate Foto Produk
+// 9. Tombol Generate Foto Produk (Gemini 2.5 Flash Free Tier + Studio HD)
 const generateBtn = document.getElementById('generate-btn');
 const generateButtonLabel = generateBtn?.textContent || 'Generate Foto Produk (.PNG)';
 generateBtn?.addEventListener('click', async () => {
@@ -412,48 +409,61 @@ generateBtn?.addEventListener('click', async () => {
     return;
   }
 
-  const title = document.getElementById('product-title')?.value.trim() || '';
-  const prompt = aiPromptInput?.value.trim() || '';
-
-  if (!title) {
-    showToast('Isi nama produk terlebih dahulu.', 'warning');
+  const geminiApiKey = getGeminiApiKey();
+  if (!geminiApiKey) {
+    showToast('Masukkan Google Gemini API Key terlebih dahulu sebelum membuat foto.', 'warning');
+    openGeminiKeyModal();
     return;
   }
 
-  const payload = {
-    fileName: studioState.fileName,
-    modelSettings: {
-      color: studioState.color,
-      material: studioState.material,
-      lighting: studioState.lighting,
-      angle: studioState.angle
-    },
-    aiPrompt: prompt,
-    catalogText: {
-      title: title,
-      subtitle: document.getElementById('product-subtitle')?.value || '',
-      badges: [
-        document.getElementById('badge-1')?.value || '',
-        document.getElementById('badge-2')?.value || '',
-        document.getElementById('badge-3')?.value || ''
-      ]
-    },
-    exportConfig: {
-      style: studioState.posterStyle,
-      ratio: studioState.ratio
-    }
-  };
+  const prompt = aiPromptInput?.value.trim() || '';
+  if (!prompt) {
+    showToast('Tulis prompt foto produk terlebih dahulu sebelum membuat.', 'warning');
+    document.querySelector('.tab-btn[data-tab="tab-catalog"]')?.click();
+    setTimeout(() => aiPromptInput?.focus(), 40);
+    return;
+  }
+
+  const detectedRatio = /\b(9:16|story|vertikal|portrait)\b/i.test(prompt) ? '9:16' : studioState.ratio;
 
   generateBtn.disabled = true;
-  generateBtn.textContent = 'Membuat...';
+  generateBtn.textContent = geminiApiKey ? 'Menyusun Studio AI...' : 'Membuat Foto...';
   const wasAutoRotating = autoRotateEnabled;
   if (wasAutoRotating && threeStudio.controls) threeStudio.controls.autoRotate = false;
 
   try {
+    const analyzed = await analyzePromptWithGemini({
+      apiKey: geminiApiKey,
+      prompt,
+      fileName: studioState.fileName
+    });
+
+    const payload = {
+      fileName: studioState.fileName,
+      modelSettings: {
+        color: studioState.color,
+        material: studioState.material,
+        lighting: studioState.lighting,
+        angle: studioState.angle
+      },
+      aiPrompt: prompt,
+      sceneType: analyzed.sceneType,
+      catalogText: {
+        title: analyzed.title,
+        subtitle: analyzed.subtitle,
+        badges: []
+      },
+      exportConfig: {
+        style: analyzed.style || studioState.posterStyle,
+        ratio: detectedRatio
+      }
+    };
+
     await generatePoster(payload);
+    showToast('Foto produk berhasil dibuat!', 'info');
   } catch (error) {
     console.error('[Poster Engine] Gagal membuat poster.', error);
-    showToast(error?.message || 'Gagal membuat poster.', 'error');
+    showToast(error?.message || 'Gagal membuat foto produk.', 'error');
   } finally {
     if (wasAutoRotating && threeStudio.controls) threeStudio.controls.autoRotate = true;
     generateBtn.disabled = false;
@@ -462,6 +472,10 @@ generateBtn?.addEventListener('click', async () => {
 });
 
 document.getElementById('download-png-btn')?.addEventListener('click', () => {
+  if (!aiPromptInput?.value.trim()) {
+    showToast('Tulis prompt foto produk terlebih dahulu sebelum mengunduh.', 'warning');
+    return;
+  }
   try {
     downloadPosterPNG();
   } catch (error) {
@@ -592,9 +606,7 @@ function applyProjectToStudio(project) {
   threeStudio.setCameraPreset(targetAngle);
 
   // 5. Suasana AI & Teks Katalog
-  const targetPreset = project.scenePreset || 'custom';
-  studioState.scenePreset = targetPreset;
-  if (sceneSelect) sceneSelect.value = targetPreset;
+  studioState.scenePreset = project.scenePreset || 'custom';
   if (aiPromptInput) aiPromptInput.value = project.aiPrompt || '';
 
   const setVal = (id, val) => {
@@ -789,7 +801,61 @@ historyModal?.addEventListener('click', (e) => {
 });
 
 // ==========================================================================
-// 11. Pintasan Keyboard (Keyboard Shortcuts)
+// 11. Pengaturan Google Gemini API Key
+// ==========================================================================
+const geminiKeyModal = document.getElementById('gemini-key-modal');
+const geminiKeyBtn = document.getElementById('gemini-key-btn');
+const closeGeminiKeyBtn = document.getElementById('close-gemini-key-btn');
+const geminiKeyForm = document.getElementById('gemini-key-form');
+const geminiKeyInput = document.getElementById('gemini-key-input');
+const clearGeminiKeyBtn = document.getElementById('clear-gemini-key-btn');
+const geminiKeyDot = document.getElementById('gemini-key-dot');
+
+function updateGeminiKeyIndicator() {
+  const hasKey = Boolean(getGeminiApiKey());
+  geminiKeyDot?.classList.toggle('ready', hasKey);
+}
+
+function openGeminiKeyModal() {
+  if (!geminiKeyModal) return;
+  if (geminiKeyInput) geminiKeyInput.value = getGeminiApiKey();
+  geminiKeyModal.classList.remove('hidden');
+  setTimeout(() => geminiKeyInput?.focus(), 40);
+}
+
+function closeGeminiKeyModal() {
+  geminiKeyModal?.classList.add('hidden');
+}
+
+updateGeminiKeyIndicator();
+geminiKeyBtn?.addEventListener('click', openGeminiKeyModal);
+closeGeminiKeyBtn?.addEventListener('click', closeGeminiKeyModal);
+geminiKeyModal?.addEventListener('click', (e) => {
+  if (e.target === geminiKeyModal) closeGeminiKeyModal();
+});
+
+geminiKeyForm?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const key = geminiKeyInput?.value.trim() || '';
+  if (!key) {
+    showToast('Masukkan Gemini API Key yang valid.', 'warning');
+    return;
+  }
+  setGeminiApiKey(key);
+  updateGeminiKeyIndicator();
+  closeGeminiKeyModal();
+  showToast('Gemini API Key berhasil disimpan!', 'info');
+});
+
+clearGeminiKeyBtn?.addEventListener('click', () => {
+  clearGeminiApiKey();
+  if (geminiKeyInput) geminiKeyInput.value = '';
+  updateGeminiKeyIndicator();
+  showToast('Gemini API Key dihapus.', 'info');
+});
+
+// ==========================================================================
+// 12. Pintasan Keyboard (Keyboard Shortcuts)
 // ==========================================================================
 document.addEventListener('keydown', (e) => {
   const active = document.activeElement;
