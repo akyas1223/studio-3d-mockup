@@ -2,10 +2,9 @@
 <html lang="id" data-theme="light">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Ruang Studio - 3D Product Studio &amp; Catalog Maker</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Ruang Studio - 3D Product Studio & AI Catalog Maker</title>
   <script>
-    /* Terapkan tema tersimpan sebelum render agar tidak berkedip */
     try { document.documentElement.setAttribute('data-theme', localStorage.getItem('studio-theme') || 'light'); } catch (e) {}
   </script>
   <link rel="stylesheet" href="css/theme.css">
@@ -20,143 +19,279 @@
   </script>
 </head>
 <body>
-  <!-- Topbar kaca melayang -->
+  <div class="bg-orbs" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- Topbar -->
   <header class="studio-topbar">
     <div class="topbar-left">
-      <a href="index.html" class="back-link" aria-label="Kembali ke Beranda">
-        <svg class="back-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
-        <span class="back-text">Kembali ke Beranda</span>
+      <a href="index.html" class="back-link" aria-label="Kembali ke beranda" title="Kembali ke beranda">
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="m15 18-6-6 6-6"></path>
+        </svg>
       </a>
-      <span class="divider" aria-hidden="true">|</span>
-      <h1 class="studio-title">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M12 2.5l8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5z"/><path d="M12 12l8.5-4.75M12 12v9.5M12 12L3.5 7.25"/></svg>
-        </span>
-        <span class="studio-title-text">3D Product Studio &amp; AI Catalog</span>
-      </h1>
+      <h1 class="studio-title">3D Product Studio</h1>
     </div>
     <div class="topbar-right">
-      <label for="panel-toggle" class="panel-toggle" title="Tampilkan atau sembunyikan panel kontrol">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M15 4v16"/></svg>
-        <span>Panel</span>
-      </label>
-      <button id="theme-toggle" class="btn-outline-sm">Mode Gelap</button>
+      <button type="button" id="history-btn" class="btn-outline-sm">Riwayat</button>
+      <div id="auth-nav-slot" class="auth-nav-slot">
+        <button type="button" id="auth-open-btn" class="btn-outline-sm">Masuk</button>
+        <div id="auth-profile-pill" class="auth-pill hidden">
+          <span id="auth-avatar-initials" class="auth-avatar" aria-hidden="true">U</span>
+          <span id="auth-user-name" class="auth-user-name">Pengguna</span>
+          <button type="button" id="auth-logout-btn" class="auth-logout-btn">Keluar</button>
+        </div>
+      </div>
+      <button type="button" id="theme-toggle" class="btn-outline-sm">Mode Gelap</button>
     </div>
   </header>
 
   <div class="studio-workspace">
-    <!-- Saklar panel (tanpa JavaScript): dicentang = panel disembunyikan -->
-    <input type="checkbox" id="panel-toggle" class="panel-toggle-input" aria-label="Sembunyikan panel kontrol" aria-controls="studio-panel">
-
-    <!-- Kanvas 3D memenuhi layar penuh -->
-    <main class="canvas-area">
+    <!-- Kolom Kiri: Kanvas 3D -->
+    <main class="canvas-area" id="canvas-dropzone">
       <div id="three-canvas-container"></div>
+
+      <!-- Bilah Melayang: Auto-Rotate & Reset Kamera -->
+      <div class="canvas-floating-bar">
+        <button type="button" id="auto-rotate-btn" class="glass-pill-btn" aria-pressed="false">
+          Auto-Rotate
+        </button>
+        <button type="button" id="reset-camera-btn" class="glass-pill-btn">
+          Reset Kamera
+        </button>
+      </div>
+
+      <!-- Indikator Drag-and-Drop -->
+      <div class="dropzone-overlay">
+        <div class="dropzone-glass-card">
+          <p>Lepaskan file <strong>.STL</strong> di sini</p>
+        </div>
+      </div>
+
+      <!-- Empty State -->
+      <div id="canvas-empty-state" class="canvas-empty-state">
+        <div class="empty-glass-card">
+          <h3>Pratinjau Model 3D</h3>
+          <p>Unggah file <strong>.STL</strong>, seret ke kanvas, atau muat sampel bawaan.</p>
+        </div>
+      </div>
+
+      <!-- Loading Overlay -->
+      <div id="studio-loading-overlay" class="loading-overlay hidden">
+        <div class="loading-glass-card">
+          <div class="spinner"></div>
+          <p id="loading-status-text">Memproses rendering 3D...</p>
+        </div>
+      </div>
+
       <div class="canvas-hint">
-        Klik dan geser untuk memutar objek • Scroll untuk memperbesar atau memperkecil
+        Geser untuk memutar • Scroll untuk zoom
       </div>
     </main>
 
-    <!-- Panel kontrol kaca melayang -->
-    <aside class="control-panel" id="studio-panel">
-      <div class="panel-scroll">
-        <!-- Bagian 1: Upload File .STL -->
+    <!-- Kolom Kanan: Panel Kontrol -->
+    <aside class="control-panel">
+      <nav class="panel-tabs" id="panel-tabs" role="tablist">
+        <button type="button" class="tab-btn active" data-tab="tab-model" role="tab" aria-selected="true">1. Model</button>
+        <button type="button" class="tab-btn" data-tab="tab-studio" role="tab" aria-selected="false">2. Studio</button>
+        <button type="button" class="tab-btn" data-tab="tab-catalog" role="tab" aria-selected="false">3. Katalog AI</button>
+      </nav>
+
+      <!-- TAB 1: Model & Material -->
+      <div class="tab-content active" id="tab-model">
         <section class="control-group">
-          <h2 class="group-title"><span class="step-pill">1</span>Sumber Model 3D (.STL)</h2>
+          <label class="group-title">Model 3D (.STL)</label>
           <label for="stl-upload" class="upload-btn">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4l4 4"/><path d="M4 15v3a2 2 0 002 2h12a2 2 0 002-2v-3"/></svg>
             <span>Unggah File .STL</span>
-            <input type="file" id="stl-upload" accept=".stl" class="visually-hidden">
+            <input type="file" id="stl-upload" accept=".stl" hidden>
           </label>
-          <small id="file-name" class="file-status">Belum ada model diunggah</small>
+          <button type="button" id="load-sample-btn" class="btn-outline-sm w-full">
+            Muat Model Bawaan
+          </button>
+          <small id="file-name" class="file-status">Belum ada model</small>
         </section>
 
-        <!-- Bagian 2: Warna & Tekstur Bahan Filamen -->
         <section class="control-group">
-          <h2 class="group-title"><span class="step-pill">2</span>Warna dan Bahan Filamen</h2>
-          <div class="color-options" id="color-options" role="group" aria-label="Warna filamen">
-            <button class="color-btn active" data-color="#f8fafc" style="background:#f8fafc;" title="Putih" aria-label="Putih"></button>
-            <button class="color-btn" data-color="#1e293b" style="background:#1e293b;" title="Hitam Matte" aria-label="Hitam Matte"></button>
-            <button class="color-btn" data-color="#ef4444" style="background:#ef4444;" title="Merah" aria-label="Merah"></button>
-            <button class="color-btn" data-color="#3b82f6" style="background:#3b82f6;" title="Biru" aria-label="Biru"></button>
-            <button class="color-btn" data-color="#16a34a" style="background:#16a34a;" title="Hijau" aria-label="Hijau"></button>
-            <button class="color-btn" data-color="#eab308" style="background:#eab308;" title="Kuning Emas" aria-label="Kuning Emas"></button>
+          <label class="group-title">Warna & Bahan</label>
+          <div class="color-options" id="color-options">
+            <button type="button" class="color-btn active" data-color="#f8fafc" style="background:#f8fafc;" title="Putih"></button>
+            <button type="button" class="color-btn" data-color="#1e293b" style="background:#1e293b;" title="Hitam"></button>
+            <button type="button" class="color-btn" data-color="#ef4444" style="background:#ef4444;" title="Merah"></button>
+            <button type="button" class="color-btn" data-color="#3b82f6" style="background:#3b82f6;" title="Biru"></button>
+            <button type="button" class="color-btn" data-color="#16a34a" style="background:#16a34a;" title="Hijau"></button>
+            <button type="button" class="color-btn" data-color="#eab308" style="background:#eab308;" title="Kuning"></button>
+            <label class="custom-color-picker" title="Warna Kustom">
+              <input type="color" id="custom-color-input" value="#8b5cf6">
+              <span>+</span>
+            </label>
           </div>
-          <div class="btn-grid-3" id="material-options" role="group" aria-label="Jenis bahan">
-            <button class="option-btn active" data-material="matte">Matte</button>
-            <button class="option-btn" data-material="glossy">Glossy</button>
-            <button class="option-btn" data-material="metallic">Metallic</button>
+          <div class="btn-grid-3" id="material-options">
+            <button type="button" class="option-btn active" data-material="matte">Matte</button>
+            <button type="button" class="option-btn" data-material="glossy">Glossy</button>
+            <button type="button" class="option-btn" data-material="metallic">Metallic</button>
           </div>
         </section>
+      </div>
 
-        <!-- Bagian 3: Pencahayaan & Sudut Kamera -->
+      <!-- TAB 2: Pencahayaan & Kamera -->
+      <div class="tab-content" id="tab-studio">
         <section class="control-group">
-          <h2 class="group-title"><span class="step-pill">3</span>Pencahayaan dan Sudut Kamera</h2>
-          <select id="lighting-select" class="select-input" aria-label="Pencahayaan studio">
-            <option value="studio">Cahaya Putih Studio (Merata)</option>
-            <option value="warm">Cahaya Hangat (Soft Warm)</option>
-            <option value="dramatic">Kontras Dramatis (Highlight)</option>
+          <label class="group-title">Pencahayaan</label>
+          <select id="lighting-select" class="select-input">
+            <option value="studio">Putih Studio</option>
+            <option value="warm">Hangat (Soft Warm)</option>
+            <option value="dramatic">Kontras Dramatis</option>
           </select>
-          <div class="btn-grid-3" id="angle-options" role="group" aria-label="Sudut kamera">
-            <button class="option-btn active" data-angle="isometric">Serong</button>
-            <button class="option-btn" data-angle="front">Depan</button>
-            <button class="option-btn" data-angle="top">Atas</button>
-          </div>
         </section>
 
-        <!-- Bagian 4: AI Agent Studio & Suasana Foto -->
+        <section class="control-group">
+          <label class="group-title">Sudut Kamera</label>
+          <div class="btn-grid-3" id="angle-options">
+            <button type="button" class="option-btn active" data-angle="isometric">Serong</button>
+            <button type="button" class="option-btn" data-angle="front">Depan</button>
+            <button type="button" class="option-btn" data-angle="top">Atas</button>
+          </div>
+        </section>
+      </div>
+
+      <!-- TAB 3: Katalog AI -->
+      <div class="tab-content" id="tab-catalog">
         <section class="control-group">
           <div class="title-row">
-            <h2 class="group-title"><span class="step-pill">4</span>AI Scene &amp; Prompt Studio</h2>
+            <label class="group-title">Suasana AI</label>
             <button type="button" id="ai-suggest-btn" class="btn-tag">Saran AI</button>
           </div>
-
-          <select id="scene-preset" class="select-input" aria-label="Preset suasana foto">
-            <option value="custom" selected>Pilih Preset atau Tulis Manual...</option>
-            <option value="cozy-wood">Meja Kayu Hangat &amp; Lampu Bokeh</option>
-            <option value="festive-gift">Suasana Kado Spesial &amp; Kain Lembut</option>
-            <option value="minimal-pastel">Studio Pastel Minimalis &amp; Estetik</option>
-            <option value="desk-setup">Meja Kerja Modern &amp; Pencahayaan Soft</option>
+          
+          <select id="scene-preset" class="select-input">
+            <option value="custom" selected>Pilih Preset Suasana...</option>
+            <option value="cozy-wood">Meja Kayu & Bokeh</option>
+            <option value="festive-gift">Kado & Kain Lembut</option>
+            <option value="minimal-pastel">Pastel Minimalis</option>
+            <option value="desk-setup">Meja Kerja Modern</option>
           </select>
 
-          <textarea id="ai-prompt" class="textarea-input" rows="3" aria-label="Prompt suasana foto" placeholder="Deskripsikan suasana foto produk yang diinginkan AI setelah mengunggah model 3D..."></textarea>
+          <textarea id="ai-prompt" class="textarea-input" rows="2" placeholder="Deskripsi latar foto produk..."></textarea>
         </section>
 
-        <!-- Bagian 5: Tipografi & Stiker Keunggulan E-Commerce -->
         <section class="control-group">
           <div class="title-row">
-            <h2 class="group-title"><span class="step-pill">5</span>Judul dan Stiker Keunggulan</h2>
+            <label class="group-title">Teks Katalog</label>
             <button type="button" id="ai-copywrite-btn" class="btn-tag">Buat Teks AI</button>
           </div>
 
-          <input type="text" id="product-title" class="text-input" aria-label="Judul utama produk" placeholder="Judul Utama Produk">
-          <input type="text" id="product-subtitle" class="text-input" aria-label="Sub-judul atau tagline" placeholder="Sub-judul / Tagline (opsional)">
+          <input type="text" id="product-title" class="text-input" placeholder="Nama produk">
+          <input type="text" id="product-subtitle" class="text-input" placeholder="Tagline singkat">
 
-          <p class="sub-label">3 Stiker Keunggulan Produk (Badges)</p>
           <div class="badge-inputs">
-            <input type="text" id="badge-1" class="text-input-sm" aria-label="Keunggulan 1" placeholder="Keunggulan 1 (opsional)">
-            <input type="text" id="badge-2" class="text-input-sm" aria-label="Keunggulan 2" placeholder="Keunggulan 2 (opsional)">
-            <input type="text" id="badge-3" class="text-input-sm" aria-label="Keunggulan 3" placeholder="Keunggulan 3 (opsional)">
+            <input type="text" id="badge-1" class="text-input-sm" placeholder="Keunggulan 1">
+            <input type="text" id="badge-2" class="text-input-sm" placeholder="Keunggulan 2">
+            <input type="text" id="badge-3" class="text-input-sm" placeholder="Keunggulan 3">
           </div>
 
-          <p class="sub-label">Gaya Tipografi &amp; Rasio Ekspor</p>
-          <div class="btn-grid-2" id="style-options" role="group" aria-label="Gaya tipografi">
-            <button class="option-btn active" data-style="playful">Playful 3D Sticker</button>
-            <button class="option-btn" data-style="clean">Modern E-Commerce</button>
+          <div class="btn-grid-2" id="style-options">
+            <button type="button" class="option-btn active" data-style="playful">Playful 3D</button>
+            <button type="button" class="option-btn" data-style="clean">Modern Clean</button>
           </div>
-          <div class="btn-grid-2" id="ratio-options" role="group" aria-label="Rasio ekspor">
-            <button class="option-btn active" data-ratio="1:1">1:1 (Feed 1080x1080)</button>
-            <button class="option-btn" data-ratio="9:16">9:16 (Story 1080x1920)</button>
+          <div class="btn-grid-2" id="ratio-options">
+            <button type="button" class="option-btn active" data-ratio="1:1">1:1 Feed</button>
+            <button type="button" class="option-btn" data-ratio="9:16">9:16 Story</button>
           </div>
         </section>
       </div>
 
-      <!-- Tombol Ekspor Utama (tetap terlihat di dasar panel) -->
+      <!-- Tombol Ekspor -->
       <div class="panel-footer">
-        <button id="generate-btn" class="primary-btn">
-          Generate Foto Produk AI (.PNG)
+        <button type="button" id="save-project-btn" class="btn-outline-sm w-full save-project-btn">
+          Simpan Projek
+        </button>
+        <button type="button" id="generate-btn" class="primary-btn">
+          Generate Foto Produk (.PNG)
         </button>
       </div>
     </aside>
+  </div>
+
+  <!-- Modal Pratinjau -->
+  <div id="preview-modal" class="modal-backdrop hidden">
+    <div class="modal-glass-card">
+      <div class="modal-header">
+        <h3>Pratinjau Katalog</h3>
+        <button type="button" id="close-modal-btn" class="btn-outline-sm">Tutup</button>
+      </div>
+      <div class="modal-body">
+        <div id="preview-image-wrapper" class="preview-image-wrapper">
+          <img id="preview-result-img" src="" alt="Hasil Katalog">
+          <div id="preview-placeholder-box" class="preview-placeholder-box">
+            <p id="preview-summary-text"></p>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="edit-again-btn" class="btn-outline-sm">Edit</button>
+        <button type="button" id="download-png-btn" class="primary-btn">Unduh PNG</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Riwayat Projek -->
+  <div id="history-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="history-modal-title">
+    <div class="modal-glass-card history-modal-card">
+      <div class="modal-header">
+        <h3 id="history-modal-title">Riwayat Projek Saya</h3>
+        <button type="button" id="close-history-btn" class="btn-outline-sm">Tutup</button>
+      </div>
+      <div id="history-list" class="history-list"></div>
+    </div>
+  </div>
+
+  <!-- Modal Autentikasi Liquid Glass -->
+  <div id="auth-modal" class="auth-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+    <div class="auth-modal-card">
+      <div class="auth-modal-header">
+        <h3 id="auth-modal-title">Akun Studio 3D</h3>
+        <button type="button" id="auth-close-btn" class="auth-close-btn">Tutup</button>
+      </div>
+
+      <div id="auth-tabs" class="auth-tabs" role="tablist">
+        <button type="button" class="auth-tab-btn active" data-auth-tab="login" role="tab" aria-selected="true">Masuk</button>
+        <button type="button" class="auth-tab-btn" data-auth-tab="register" role="tab" aria-selected="false">Daftar Akun</button>
+      </div>
+
+      <div id="auth-error-msg" class="auth-error hidden" role="alert"></div>
+
+      <form id="auth-login-form" class="auth-form" novalidate>
+        <div class="auth-field">
+          <label for="login-email">Email</label>
+          <input type="email" id="login-email" autocomplete="email" placeholder="nama@email.com" required>
+        </div>
+        <div class="auth-field">
+          <label for="login-password">Kata Sandi</label>
+          <input type="password" id="login-password" autocomplete="current-password" placeholder="Masukkan kata sandi" required>
+        </div>
+        <button type="submit" class="auth-submit-btn">Masuk ke Studio</button>
+      </form>
+
+      <form id="auth-register-form" class="auth-form hidden" novalidate>
+        <div class="auth-field">
+          <label for="reg-name">Nama Lengkap</label>
+          <input type="text" id="reg-name" autocomplete="name" placeholder="Nama lengkap Anda" required>
+        </div>
+        <div class="auth-field">
+          <label for="reg-email">Email</label>
+          <input type="email" id="reg-email" autocomplete="email" placeholder="nama@email.com" required>
+        </div>
+        <div class="auth-field">
+          <label for="reg-password">Kata Sandi</label>
+          <input type="password" id="reg-password" autocomplete="new-password" placeholder="Minimal 6 karakter" required>
+        </div>
+        <button type="submit" class="auth-submit-btn">Daftar &amp; Masuk</button>
+      </form>
+    </div>
   </div>
 
   <script src="js/theme.js"></script>
