@@ -1,1 +1,31 @@
+CREATE DATABASE IF NOT EXISTS studio_3d_mockup
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
 
+USE studio_3d_mockup;
+
+CREATE TABLE IF NOT EXISTS users (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(100) NOT NULL,
+  email VARCHAR(150) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS projects (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NULL,
+  file_name VARCHAR(255) NOT NULL,
+  title VARCHAR(150) NOT NULL,
+  subtitle VARCHAR(255) DEFAULT '',
+  badges_json JSON NULL,
+  prompt TEXT NULL,
+  preset VARCHAR(50) DEFAULT 'custom',
+  style VARCHAR(50) DEFAULT 'playful',
+  ratio VARCHAR(10) DEFAULT '1:1',
+  background_url TEXT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_projects_user
+    FOREIGN KEY (user_id) REFERENCES users(id)
+    ON DELETE SET NULL
+) ENGINE=InnoDB;
