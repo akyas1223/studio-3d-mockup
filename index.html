@@ -2,7 +2,7 @@
 <html lang="id" data-theme="light">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="Ubah file STL menjadi foto produk dan poster katalog e-commerce langsung dari browser.">
   <title>3D Product Studio - Pembuat Katalog Produk E-Commerce</title>
   <script>
@@ -26,21 +26,37 @@
       </span>
       <span>3D Product Studio</span>
     </div>
-    <div class="nav-links">
-      <a href="#cara-kerja">Cara Kerja</a>
-      <a href="#fitur">Fitur</a>
-      <button id="theme-toggle" class="btn-outline">Mode Gelap</button>
+    <div class="nav-links" id="nav-links">
+      <a href="#cara-kerja" class="nav-anchor">Cara Kerja</a>
+      <a href="#fitur" class="nav-anchor">Fitur</a>
       <a href="studio.html" class="btn-primary">Buka Studio</a>
+      <div id="auth-nav-slot" class="auth-nav-slot">
+        <button id="auth-open-btn" class="btn-outline" type="button">Masuk</button>
+        <div id="auth-profile-pill" class="auth-pill hidden">
+          <span id="auth-avatar-initials" class="auth-avatar" aria-hidden="true">U</span>
+          <span id="auth-user-name" class="auth-user-name">Pengguna</span>
+          <button id="auth-logout-btn" class="auth-logout-btn" type="button">Keluar</button>
+        </div>
+      </div>
+      <button id="theme-toggle" class="btn-outline" type="button">Mode Gelap</button>
+      <button id="nav-menu-toggle" class="nav-menu-btn" type="button" aria-label="Buka menu navigasi" aria-expanded="false" aria-controls="mobile-nav-drawer">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
     </div>
   </nav>
 
+  <div id="mobile-nav-drawer" class="mobile-nav-drawer" hidden>
+    <a href="#cara-kerja">Cara Kerja</a>
+    <a href="#fitur">Fitur Utama</a>
+    <a href="studio.html" class="drawer-cta">Mulai di Ruang Studio</a>
+  </div>
+
   <header class="hero">
     <div class="hero-content">
-      <span class="badge"><i class="badge-dot" aria-hidden="true"></i>Platform Katalog 3D Otomatis</span>
       <h1>Ubah File Desain 3D Menjadi <span class="text-gradient">Foto Produk Siap Jual</span></h1>
       <p>Unggah file STL, atur pencahayaan studio virtual, pilih tema katalog e-commerce, dan unduh poster promosi resolusi tinggi langsung dari browser.</p>
       <div class="hero-actions">
-        <a href="studio.html" class="btn-primary btn-lg">Mulai Buat Katalog Sekarang</a>
+        <a href="studio.html" class="btn-primary btn-lg">Mulai di Ruang Studio</a>
         <a href="#cara-kerja" class="btn-outline btn-lg">Pelajari Alur Kerja</a>
       </div>
     </div>
@@ -126,9 +142,55 @@
   </section>
 
   <footer class="footer">
-    <p>3D Product Studio &amp; Catalog Maker — Proyek Pengembangan Web E-Commerce</p>
+    <p>3D Product Studio &amp; AI Catalog Maker — Proyek Pengembangan Web E-Commerce</p>
   </footer>
 
+  <!-- Modal Autentikasi Liquid Glass -->
+  <div id="auth-modal" class="auth-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+    <div class="auth-modal-card">
+      <div class="auth-modal-header">
+        <h3 id="auth-modal-title">Akun Studio 3D</h3>
+        <button type="button" id="auth-close-btn" class="auth-close-btn">Tutup</button>
+      </div>
+
+      <div id="auth-tabs" class="auth-tabs" role="tablist">
+        <button type="button" class="auth-tab-btn active" data-auth-tab="login" role="tab" aria-selected="true">Masuk</button>
+        <button type="button" class="auth-tab-btn" data-auth-tab="register" role="tab" aria-selected="false">Daftar Akun</button>
+      </div>
+
+      <div id="auth-error-msg" class="auth-error hidden" role="alert"></div>
+
+      <form id="auth-login-form" class="auth-form" novalidate>
+        <div class="auth-field">
+          <label for="login-email">Email</label>
+          <input type="email" id="login-email" autocomplete="email" placeholder="nama@email.com" required>
+        </div>
+        <div class="auth-field">
+          <label for="login-password">Kata Sandi</label>
+          <input type="password" id="login-password" autocomplete="current-password" placeholder="Masukkan kata sandi" required>
+        </div>
+        <button type="submit" class="auth-submit-btn">Masuk ke Studio</button>
+      </form>
+
+      <form id="auth-register-form" class="auth-form hidden" novalidate>
+        <div class="auth-field">
+          <label for="reg-name">Nama Lengkap</label>
+          <input type="text" id="reg-name" autocomplete="name" placeholder="Nama lengkap Anda" required>
+        </div>
+        <div class="auth-field">
+          <label for="reg-email">Email</label>
+          <input type="email" id="reg-email" autocomplete="email" placeholder="nama@email.com" required>
+        </div>
+        <div class="auth-field">
+          <label for="reg-password">Kata Sandi</label>
+          <input type="password" id="reg-password" autocomplete="new-password" placeholder="Minimal 6 karakter" required>
+        </div>
+        <button type="submit" class="auth-submit-btn">Daftar &amp; Masuk</button>
+      </form>
+    </div>
+  </div>
+
   <script src="js/theme.js"></script>
+  <script type="module" src="js/auth-ui.js"></script>
 </body>
 </html>

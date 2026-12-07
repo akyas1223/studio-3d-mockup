@@ -20,3 +20,33 @@ function updateToggleText(theme) {
   if (!themeToggleBtn) return;
   themeToggleBtn.textContent = theme === 'light' ? 'Mode Gelap' : 'Mode Terang';
 }
+
+const navMenuBtn = document.getElementById('nav-menu-toggle');
+const mobileDrawer = document.getElementById('mobile-nav-drawer');
+
+if (navMenuBtn && mobileDrawer) {
+  navMenuBtn.addEventListener('click', () => {
+    const isOpen = !mobileDrawer.hasAttribute('hidden');
+    if (isOpen) {
+      mobileDrawer.setAttribute('hidden', '');
+      navMenuBtn.setAttribute('aria-expanded', 'false');
+    } else {
+      mobileDrawer.removeAttribute('hidden');
+      navMenuBtn.setAttribute('aria-expanded', 'true');
+    }
+  });
+
+  mobileDrawer.querySelectorAll('a').forEach((link) => {
+    link.addEventListener('click', () => {
+      mobileDrawer.setAttribute('hidden', '');
+      navMenuBtn.setAttribute('aria-expanded', 'false');
+    });
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!mobileDrawer.hasAttribute('hidden') && !mobileDrawer.contains(e.target) && !navMenuBtn.contains(e.target)) {
+      mobileDrawer.setAttribute('hidden', '');
+      navMenuBtn.setAttribute('aria-expanded', 'false');
+    }
+  });
+}
