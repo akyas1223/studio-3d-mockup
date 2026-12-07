@@ -114,6 +114,13 @@
             <span>Unggah File .STL</span>
             <input type="file" id="stl-upload" accept=".stl" hidden>
           </label>
+          <select id="sample-model" class="select-input" aria-label="Pilih model sampel">
+            <option value="">Pilih sampel model...</option>
+            <option value="assets/sample-cube.stl" data-model-name="sample-cube.stl">Sample Cube</option>
+            <option value="assets/keychain-tag.stl" data-model-name="keychain-tag.stl">Gantungan Kunci</option>
+            <option value="assets/mini-vase.stl" data-model-name="mini-vase.stl">Vas Mini</option>
+            <option value="assets/phone-stand.stl" data-model-name="phone-stand.stl">Dudukan HP</option>
+          </select>
           <button type="button" id="load-sample-btn" class="btn-outline-sm w-full">
             Muat Model Bawaan
           </button>

@@ -8,24 +8,26 @@ const MATERIAL_FINISHES = {
   metallic: { roughness: 0.26, metalness: 0.9, clearcoat: 0.3 }
 };
 
+const SNAPSHOT_MIN_DIMENSION = 2048;
+
 const LIGHTING_PRESETS = {
   studio: {
-    hemisphere: 1.6, sky: 0xffffff, ground: 0x64748b,
-    key: 3.2, keyColor: 0xffffff, keyPosition: [4, 6, 5],
-    fill: 1.8, fillColor: 0xffffff, fillPosition: [-5, 2, 3],
-    rim: 2.4, rimColor: 0xffffff, rimPosition: [1, 4, -5]
+    hemisphere: 1.35, sky: 0xffffff, ground: 0x64748b,
+    key: 2.4, keyColor: 0xffffff, keyPosition: [4, 6, 5],
+    fill: 1.15, fillColor: 0xffffff, fillPosition: [-5, 2, 3],
+    rim: 1.7, rimColor: 0xffffff, rimPosition: [1, 4, -5]
   },
   warm: {
-    hemisphere: 1.5, sky: 0xffedcf, ground: 0x76513b,
-    key: 2.8, keyColor: 0xfff1d6, keyPosition: [3, 5, 4],
-    fill: 1.6, fillColor: 0xffd7a3, fillPosition: [-4, 2, 4],
-    rim: 2.1, rimColor: 0xffb36b, rimPosition: [0, 3, -4]
+    hemisphere: 1.25, sky: 0xffedcf, ground: 0x76513b,
+    key: 2.2, keyColor: 0xfff1d6, keyPosition: [3, 5, 4],
+    fill: 1.0, fillColor: 0xffd7a3, fillPosition: [-4, 2, 4],
+    rim: 1.55, rimColor: 0xffb36b, rimPosition: [0, 3, -4]
   },
   dramatic: {
-    hemisphere: 0.9, sky: 0xcbd5e1, ground: 0x25304a,
-    key: 4.2, keyColor: 0xffffff, keyPosition: [5, 3, 1],
-    fill: 0.65, fillColor: 0x7087c9, fillPosition: [-4, 1, 3],
-    rim: 3.2, rimColor: 0x8dbbff, rimPosition: [-2, 4, -5]
+    hemisphere: 1.05, sky: 0xcbd5e1, ground: 0x25304a,
+    key: 2.8, keyColor: 0xffffff, keyPosition: [5, 3, 1],
+    fill: 0.9, fillColor: 0x7087c9, fillPosition: [-4, 1, 3],
+    rim: 2.2, rimColor: 0x8dbbff, rimPosition: [-2, 4, -5]
   }
 };
 
@@ -71,7 +73,7 @@ export class ThreeStudio {
     this.renderer.setSize(this.container.clientWidth || 1, this.container.clientHeight || 1);
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1;
+    this.renderer.toneMappingExposure = 0.95;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -94,27 +96,29 @@ export class ThreeStudio {
 
   /** Adds soft ambient fill plus key, fill, and rim studio lights. */
   createStudioLights() {
-    this.hemisphereLight = new THREE.HemisphereLight(0xffffff, 0x64748b, 1.6);
+    this.hemisphereLight = new THREE.HemisphereLight(0xffffff, 0x64748b, 1.35);
     this.scene.add(this.hemisphereLight);
 
-    this.keyLight = new THREE.DirectionalLight(0xffffff, 3.2);
+    this.keyLight = new THREE.DirectionalLight(0xffffff, 2.4);
     this.keyLight.position.set(4, 6, 5);
     this.keyLight.castShadow = true;
-    this.keyLight.shadow.mapSize.set(1024, 1024);
+    this.keyLight.shadow.mapSize.set(2048, 2048);
     this.keyLight.shadow.camera.near = 0.5;
     this.keyLight.shadow.camera.far = 20;
     this.keyLight.shadow.camera.left = -4;
     this.keyLight.shadow.camera.right = 4;
     this.keyLight.shadow.camera.top = 4;
     this.keyLight.shadow.camera.bottom = -4;
-    this.keyLight.shadow.bias = -0.0002;
+    this.keyLight.shadow.bias = -0.00015;
+    this.keyLight.shadow.normalBias = 0.02;
+    this.keyLight.shadow.radius = 4;
     this.scene.add(this.keyLight);
 
-    this.fillLight = new THREE.DirectionalLight(0xffffff, 1.8);
+    this.fillLight = new THREE.DirectionalLight(0xffffff, 1.15);
     this.fillLight.position.set(-5, 2, 3);
     this.scene.add(this.fillLight);
 
-    this.rimLight = new THREE.DirectionalLight(0xffffff, 2.4);
+    this.rimLight = new THREE.DirectionalLight(0xffffff, 1.7);
     this.rimLight.position.set(1, 4, -5);
     this.scene.add(this.rimLight);
   }
@@ -319,14 +323,67 @@ export class ThreeStudio {
   }
 
   /**
-   * Renders one frame with a null scene background and returns a transparent PNG data URL.
+   * Renders a transparent, high-resolution PNG while restoring the interactive preview state.
+   * @param {{aspectRatio?: number}} options Desired output aspect ratio; defaults to 1:1.
    * @returns {string} PNG data URL.
    */
-  captureTransparentSnapshot() {
+  captureTransparentSnapshot({ aspectRatio = 1 } = {}) {
+    if (!Number.isFinite(aspectRatio) || aspectRatio <= 0) {
+      throw new TypeError(`Invalid snapshot aspect ratio: ${aspectRatio}`);
+    }
+
+    const width = aspectRatio >= 1
+      ? Math.ceil(SNAPSHOT_MIN_DIMENSION * aspectRatio)
+      : SNAPSHOT_MIN_DIMENSION;
+    const height = aspectRatio >= 1
+      ? SNAPSHOT_MIN_DIMENSION
+      : Math.ceil(SNAPSHOT_MIN_DIMENSION / aspectRatio);
+    const maxTextureSize = this.renderer.capabilities.maxTextureSize;
+    if (width > maxTextureSize || height > maxTextureSize) {
+      throw new RangeError(
+        `Resolusi snapshot ${width}x${height} melebihi batas perangkat ${maxTextureSize}px.`
+      );
+    }
+
     const background = this.scene.background;
+    const previousSize = this.renderer.getSize(new THREE.Vector2());
+    const previousPixelRatio = this.renderer.getPixelRatio();
+    const previousCameraAspect = this.camera.aspect;
+    const previousCameraPosition = this.camera.position.clone();
+    const previousCameraQuaternion = this.camera.quaternion.clone();
+    const previousClearColor = this.renderer.getClearColor(new THREE.Color()).clone();
+    const previousClearAlpha = this.renderer.getClearAlpha();
+
     try {
       this.scene.background = null;
       this.renderer.setClearColor(0x000000, 0);
+      this.renderer.setPixelRatio(1);
+      this.renderer.setSize(width, height, false);
+
+      this.camera.aspect = width / height;
+      this.camera.updateProjectionMatrix();
+
+      const target = this.controls.target;
+      const direction = previousCameraPosition.clone().sub(target);
+      const cameraDistance = direction.length();
+      if (cameraDistance > 0) {
+        direction.divideScalar(cameraDistance);
+      } else {
+        direction.set(0, 0, 1);
+      }
+
+      const verticalHalfFov = THREE.MathUtils.degToRad(this.camera.fov / 2);
+      const horizontalHalfFov = Math.atan(Math.tan(verticalHalfFov) * this.camera.aspect);
+      const limitingHalfFov = Math.min(verticalHalfFov, horizontalHalfFov);
+      const modelRadius = this.model?.geometry.boundingSphere?.radius || 0;
+      const fitDistance = modelRadius > 0
+        ? modelRadius / Math.sin(limitingHalfFov) * 1.1
+        : cameraDistance;
+      this.camera.position.copy(target).add(
+        direction.multiplyScalar(Math.max(cameraDistance, fitDistance))
+      );
+      this.camera.lookAt(target);
+
       this.renderer.render(this.scene, this.camera);
       return this.renderer.domElement.toDataURL('image/png');
     } catch (error) {
@@ -334,6 +391,13 @@ export class ThreeStudio {
       throw new Error(`Gagal mengambil snapshot transparan: ${error.message}`, { cause: error });
     } finally {
       this.scene.background = background;
+      this.camera.aspect = previousCameraAspect;
+      this.camera.position.copy(previousCameraPosition);
+      this.camera.quaternion.copy(previousCameraQuaternion);
+      this.camera.updateProjectionMatrix();
+      this.renderer.setPixelRatio(previousPixelRatio);
+      this.renderer.setSize(previousSize.x, previousSize.y, false);
+      this.renderer.setClearColor(previousClearColor, previousClearAlpha);
     }
   }
 
