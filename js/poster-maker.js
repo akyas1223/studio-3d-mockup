@@ -227,7 +227,7 @@ function drawTitle(context, title, subtitle, width, height, style) {
     stroke: playful ? '#5140b8' : null,
     shadow: playful ? 'rgba(40,31,104,0.34)' : 'rgba(22,34,52,0.12)'
   };
-  const titleResult = drawWrappedText(context, title, titleX, titleTop + titleHeight / 2, titleOptions);
+  drawWrappedText(context, title, titleX, titleTop + titleHeight / 2, titleOptions);
 
   if (subtitle) {
     const subtitleTop = titleTop + titleHeight * 0.68;
@@ -415,6 +415,8 @@ function getOptionsFromPage(options) {
   const selectedStyle = document.querySelector('#style-options [data-style].active')?.dataset.style || 'playful';
   const selectedRatio = document.querySelector('#ratio-options [data-ratio].active')?.dataset.ratio || '1:1';
   return {
+    fileName: options.fileName || document.getElementById('stl-upload')?.files?.[0]?.name || 'Model 3D',
+    preset: options.preset || document.getElementById('scene-preset')?.value || 'custom',
     title: options.catalogText?.title || options.title || read('product-title'),
     subtitle: options.catalogText?.subtitle ?? options.subtitle ?? read('product-subtitle'),
     badges: options.catalogText?.badges || options.badges || [read('badge-1'), read('badge-2'), read('badge-3')],
@@ -474,10 +476,19 @@ export async function generatePoster(options = {}) {
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Browser tidak dapat membuat kanvas untuk poster.');
 
-  const backgroundSource = settings.backgroundImage;
+  let backgroundSource = settings.backgroundImage;
+  let generatedBgUrl = '';
+
+  if (!backgroundSource && window.StudioDB && settings.scenePrompt) {
+    generatedBgUrl = window.StudioDB.buildAIBackgroundURL(settings.scenePrompt, settings.ratio);
+    backgroundSource = generatedBgUrl;
+  }
+
   if (backgroundSource) {
     try {
-      const background = await loadImage(backgroundSource);
+      const background = window.StudioDB && typeof window.StudioDB.loadImageElement === 'function'
+        ? await window.StudioDB.loadImageElement(backgroundSource)
+        : await loadImage(backgroundSource);
       drawCover(context, background, size.width, size.height);
     } catch (error) {
       console.warn('[PosterMaker] Latar AI tidak tersedia; menggunakan latar studio.', error);
@@ -500,6 +511,20 @@ export async function generatePoster(options = {}) {
   context.textBaseline = 'bottom';
   context.fillText('3D PRODUCT STUDIO', size.width * 0.95, size.height * 0.97);
   context.restore();
+
+  if (window.StudioDB && typeof window.StudioDB.saveCatalogHistory === 'function') {
+    window.StudioDB.saveCatalogHistory({
+      fileName: settings.fileName,
+      title: settings.title,
+      subtitle: settings.subtitle,
+      badges: (Array.isArray(settings.badges) ? settings.badges : []).filter(Boolean),
+      prompt: settings.scenePrompt,
+      preset: settings.preset,
+      style: settings.style,
+      ratio: settings.ratio,
+      backgroundUrl: generatedBgUrl || (typeof backgroundSource === 'string' ? backgroundSource : '')
+    });
+  }
 
   currentPosterTitle = settings.title;
   showPosterPreview(canvas);
