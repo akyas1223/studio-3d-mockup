@@ -354,6 +354,9 @@ export async function generateProductPhotoWithGemini({
   return `data:${outMime};base64,${imagePart.inlineData.data}`;
 }
 
+// ---------------------------------------------------------
+// 5. GENERATOR GAMBAR LATAR AI (Untuk js/poster-maker.js)
+// ---------------------------------------------------------
 export function buildAIBackgroundURL(scenePrompt, ratio = '1:1') {
   const basePrompt = (scenePrompt || '').trim() || 'Minimalist studio product display, soft lighting, clean background';
   const isStory = ratio === '9:16';
@@ -376,7 +379,7 @@ export function loadImageElement(url) {
 }
 
 // ---------------------------------------------------------
-// 5. BINDING OTOMATIS KE ELEMEN studio.html
+// 6. BINDING OTOMATIS KE ELEMEN studio.html
 // ---------------------------------------------------------
 function initStudioDatabaseBindings() {
   // Jika main.js sudah mengelola event tombol AI & validasi file, hindari listener ganda
