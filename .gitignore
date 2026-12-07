@@ -1,0 +1,58 @@
+# ==============================
+# Sistem operasi
+# ==============================
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# ==============================
+# Editor & IDE
+# ==============================
+.vscode/
+.idea/
+.vs/
+*.code-workspace
+*.sublime-project
+*.sublime-workspace
+*.swp
+*.swo
+*~
+
+# ==============================
+# Log
+# ==============================
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ==============================
+# Dependensi
+# ==============================
+node_modules/
+jspm_packages/
+.npm/
+.pnpm-store/
+
+# ==============================
+# Environment lokal & rahasia
+# ==============================
+.env
+.env.*
+!.env.example
+*.local
+
+# ==============================
+# File sementara & cache
+# ==============================
+tmp/
+temp/
+.cache/
+*.tmp
+*.bak

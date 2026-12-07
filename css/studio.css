@@ -994,7 +994,7 @@ body {
 
 /* === MODAL RIWAYAT PROJEK LIQUID GLASS === */
 .history-modal-card {
-  max-width: 560px;
+  max-width: 620px;
 }
 
 .history-list {
@@ -1034,13 +1034,15 @@ body {
 }
 
 .history-thumb {
-  width: 54px;
-  height: 54px;
-  border-radius: 14px;
+  position: relative;
+  width: 72px;
+  height: 72px;
+  border-radius: 16px;
   flex-shrink: 0;
   overflow: hidden;
   border: 1px solid var(--glass-border);
   background: var(--field-fill);
+  box-shadow: var(--shadow-sm);
   display: grid;
   place-items: center;
 }
@@ -1048,7 +1050,36 @@ body {
 .history-thumb img {
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
+  display: block;
+}
+
+/* Fallback rapi bila thumbnail tidak tersedia */
+.history-thumb.is-empty {
+  color: var(--text-tertiary);
+  background: linear-gradient(145deg, var(--field-fill) 0%, var(--glass-fill-soft) 100%);
+}
+
+.history-thumb-icon {
+  display: grid;
+  place-items: center;
+}
+
+.history-thumb-icon svg {
+  width: 30px;
+  height: 30px;
+  display: block;
+}
+
+.history-thumb-dot {
+  position: absolute;
+  right: 7px;
+  bottom: 7px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 2px solid var(--glass-fill-opaque);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
 }
 
 .history-thumb-swatch {
@@ -1154,9 +1185,107 @@ body {
   border-color: rgba(239, 68, 68, 0.35);
 }
 
+/* Bagian daftar, banner tamu, cuplikan prompt */
+.history-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.history-section + .history-section {
+  margin-top: 6px;
+}
+
+.history-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 2px 0;
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.history-section-count {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--chip-fill);
+  color: var(--text-secondary);
+  font-size: 10.5px;
+  letter-spacing: 0;
+}
+
+.history-notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  border: 1px solid var(--glass-border);
+  background: var(--accent-soft);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.history-notice p {
+  flex: 1;
+  margin: 0;
+}
+
+.history-notice-btn {
+  flex-shrink: 0;
+  padding: 7px 14px;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  background: var(--glass-fill-strong);
+  color: var(--accent-color);
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: filter 0.2s ease;
+}
+
+.history-notice-btn:hover {
+  filter: brightness(1.06);
+}
+
+.history-badge.is-accent {
+  background: var(--accent-soft);
+  color: var(--accent-color);
+}
+
+.history-prompt {
+  margin-top: 2px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 @media (max-width: 520px) {
   .history-card {
     flex-wrap: wrap;
+  }
+
+  .history-thumb {
+    width: 60px;
+    height: 60px;
+  }
+
+  .history-info {
+    flex-basis: calc(100% - 76px);
+  }
+
+  .history-notice {
+    flex-direction: column;
+    align-items: stretch;
+    text-align: left;
   }
 
   .history-actions {
