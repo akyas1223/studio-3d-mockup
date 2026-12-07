@@ -450,10 +450,19 @@ function drawProduct(context, image, width, height) {
   const contactY = y + drawHeight - Math.min(18, drawHeight * 0.035);
   const rx = Math.max(width * 0.14, drawWidth * 0.44);
   const ry = Math.max(height * 0.022, drawHeight * 0.075);
+  const surfaceBrightness = getRegionBrightness(
+    context,
+    centerX - rx * 0.35,
+    contactY + ry * 0.25,
+    rx * 0.7,
+    ry * 0.5
+  );
+  const isDarkTheme = document.documentElement.dataset.theme === 'dark';
+  const shadowOpacity = Math.min(0.42, 0.13 + surfaceBrightness / 255 * 0.28 + (isDarkTheme ? 0.04 : 0));
 
   const ambientShadow = context.createRadialGradient(centerX, contactY, rx * 0.1, centerX, contactY, rx * 1.25);
-  ambientShadow.addColorStop(0, 'rgba(12, 18, 30, 0.42)');
-  ambientShadow.addColorStop(0.55, 'rgba(12, 18, 30, 0.18)');
+  ambientShadow.addColorStop(0, `rgba(12, 18, 30, ${shadowOpacity * 0.72})`);
+  ambientShadow.addColorStop(0.55, `rgba(12, 18, 30, ${shadowOpacity * 0.38})`);
   ambientShadow.addColorStop(1, 'rgba(12, 18, 30, 0)');
   context.fillStyle = ambientShadow;
   context.beginPath();
@@ -461,18 +470,20 @@ function drawProduct(context, image, width, height) {
   context.fill();
 
   const contactShadow = context.createRadialGradient(centerX, contactY, 2, centerX, contactY, rx * 0.85);
-  contactShadow.addColorStop(0, 'rgba(8, 12, 22, 0.55)');
-  contactShadow.addColorStop(0.6, 'rgba(8, 12, 22, 0.22)');
+  contactShadow.addColorStop(0, `rgba(8, 12, 22, ${Math.min(0.5, shadowOpacity * 1.3)})`);
+  contactShadow.addColorStop(0.6, `rgba(8, 12, 22, ${shadowOpacity * 0.55})`);
   contactShadow.addColorStop(1, 'rgba(8, 12, 22, 0)');
   context.fillStyle = contactShadow;
   context.beginPath();
   context.ellipse(centerX, contactY, rx * 0.85, ry * 0.72, 0, 0, Math.PI * 2);
   context.fill();
 
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = 'high';
   context.save();
-  context.shadowColor = 'rgba(15,23,42,0.22)';
-  context.shadowBlur = width * 0.02;
-  context.shadowOffsetY = height * 0.01;
+  context.shadowColor = `rgba(15, 23, 42, ${Math.min(0.24, shadowOpacity * 0.55)})`;
+  context.shadowBlur = Math.min(width, height) * 0.015;
+  context.shadowOffsetY = Math.min(height * 0.008, 10);
   context.drawImage(
     image,
     source.x, source.y, source.width, source.height,
@@ -624,8 +635,12 @@ export async function generatePoster(options = {}) {
   canvas.height = size.height;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Browser tidak dapat membuat kanvas untuk poster.');
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = 'high';
 
-  const snapshot = settings.threeStudio.captureTransparentSnapshot();
+  const snapshot = settings.threeStudio.captureTransparentSnapshot({
+    aspectRatio: size.width / size.height
+  });
 
   // Mode Gratis: Analisis prompt oleh Gemini 2.5 Flash + Latar Studio Prosedural HD
   drawFallbackBackground(context, size.width, size.height, settings.scenePrompt, options.sceneType || '');
