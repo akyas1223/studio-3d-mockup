@@ -225,6 +225,26 @@ sampleModelSelect?.addEventListener('change', () => {
   }, label);
 });
 
+const LANDING_SAMPLE_FILES = new Set([
+  'sample-cube.stl',
+  'keychain-tag.stl',
+  'mini-vase.stl',
+  'phone-stand.stl'
+]);
+const requestedSample = new URLSearchParams(window.location.search).get('sample');
+
+if (requestedSample) {
+  if (!LANDING_SAMPLE_FILES.has(requestedSample)) {
+    showToast('Model sampel tidak dikenali. Silakan pilih model dari galeri beranda.', 'warning');
+  } else {
+    const sampleUrl = `assets/${requestedSample}`;
+    loadModel(async () => {
+      await threeStudio.loadSTLFromURL(sampleUrl);
+      return { fileName: requestedSample, statusName: requestedSample };
+    }, requestedSample);
+  }
+}
+
 // 1c. Seret-Lepas File .STL ke Kanvas
 let dragDepth = 0;
 const hasFiles = (event) => Array.from(event.dataTransfer?.types || []).includes('Files');
