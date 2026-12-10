@@ -159,7 +159,21 @@
       <div class="tab-content" id="tab-catalog">
         <section class="control-group">
           <label class="group-title" for="ai-prompt">Prompt latar foto</label>
-          <textarea id="ai-prompt" class="textarea-input prompt-hero-input" rows="4" placeholder="Deskripsikan latar dan suasana foto"></textarea>
+          <textarea id="ai-prompt" class="textarea-input prompt-hero-input" rows="4" placeholder="Deskripsikan latar dan suasana foto" maxlength="1000"></textarea>
+        </section>
+        <section class="control-group">
+          <h2 class="group-title">Mode</h2>
+          <div class="btn-grid-3" id="photo-mode-options">
+            <button type="button" class="option-btn active" data-mode="ai">Foto AI</button>
+            <button type="button" class="option-btn" data-mode="asli">Bentuk asli</button>
+          </div>
+        </section>
+        <section class="control-group">
+          <h2 class="group-title">Rasio</h2>
+          <div class="btn-grid-3" id="ratio-options">
+            <button type="button" class="option-btn active" data-ratio="1:1">1:1</button>
+            <button type="button" class="option-btn" data-ratio="9:16">9:16</button>
+          </div>
         </section>
       </div>
 

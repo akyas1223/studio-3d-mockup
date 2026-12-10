@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ThreeStudio } from './three-studio.js';
-import { downloadPosterPNG, generatePoster } from './poster-maker.js';
+import { createProductPhoto } from './ai-photo.js';
+import { logoutUser } from './auth-storage.js';
 import {
   attachCatalogExtras,
   compressThumbnail,
@@ -9,7 +10,7 @@ import {
   getDeviceCatalogIds,
   saveUserProject
 } from './auth-storage.js';
-import { initAuthUI } from './auth-ui.js';
+import { initAuthUI, openAuthModal, renderAuthNavbar } from './auth-ui.js';
 import { closeHistoryModal, initHistoryUI } from './history-ui.js';
 import {
   analyzePromptWithGemini,
@@ -428,22 +429,38 @@ ratioButtons.forEach((btn) => {
   });
 });
 
-// 9. Tombol Generate Foto Produk (Gemini 2.5 Flash Free Tier + Studio HD)
+// 9. Tombol Buat Foto Produk (Cloudflare Workers AI)
 const generateBtn = document.getElementById('generate-btn');
-const generateButtonLabel = generateBtn?.textContent || 'Generate Foto Produk (.PNG)';
+const generateButtonLabel = generateBtn?.textContent || 'Buat foto produk';
+const loadingOverlay = document.getElementById('studio-loading-overlay');
+const loadingText = document.getElementById('loading-status-text');
+let lastPhotoUrl = '';
+let photoMode = 'ai';
+
+const modeButtons = document.querySelectorAll('#photo-mode-options .option-btn');
+modeButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    modeButtons.forEach((b) => b.classList.toggle('active', b === btn));
+    photoMode = btn.dataset.mode;
+  });
+});
+
+function requireLogin(message) {
+  logoutUser();
+  renderAuthNavbar();
+  openAuthModal('login');
+  showToast(message, 'warning');
+}
+
 generateBtn?.addEventListener('click', async () => {
   if (!studioState.hasModel) {
     showToast('Muat model 3D terlebih dahulu.', 'warning');
     return;
   }
-
-  const geminiApiKey = getGeminiApiKey();
-  if (!geminiApiKey) {
-    showToast('Masukkan Google Gemini API Key terlebih dahulu sebelum membuat foto.', 'warning');
-    openGeminiKeyModal();
+  if (!getCurrentUser()) {
+    requireLogin('Silakan masuk terlebih dahulu untuk membuat foto AI.');
     return;
   }
-
   const prompt = aiPromptInput?.value.trim() || '';
   if (!prompt) {
     showToast('Tulis prompt foto produk terlebih dahulu sebelum membuat.', 'warning');
@@ -452,83 +469,44 @@ generateBtn?.addEventListener('click', async () => {
     return;
   }
 
-  const detectedRatio = detectRatio(prompt);
-
   generateBtn.disabled = true;
-  generateBtn.textContent = geminiApiKey ? 'Menyusun Studio AI...' : 'Membuat Foto...';
   const wasAutoRotating = autoRotateEnabled;
   if (wasAutoRotating && threeStudio.controls) threeStudio.controls.autoRotate = false;
 
   try {
-    const analyzed = await analyzePromptWithGemini({
-      apiKey: geminiApiKey,
+    const { canvas, remaining } = await createProductPhoto({
+      studio: threeStudio,
+      mode: photoMode,
+      ratio: studioState.ratio,
+      angle: studioState.angle,
       prompt,
-      fileName: studioState.fileName
+      onStatus: (text) => {
+        generateBtn.textContent = text;
+        if (loadingText) loadingText.textContent = text;
+        loadingOverlay?.classList.remove('hidden');
+      }
     });
 
-    const payload = {
-      fileName: studioState.fileName,
-      modelSettings: {
-        color: studioState.color,
-        material: studioState.material,
-        lighting: studioState.lighting,
-        angle: studioState.angle
-      },
-      aiPrompt: prompt,
-      sceneType: analyzed.sceneType,
-      catalogText: {
-        title: analyzed.title,
-        subtitle: analyzed.subtitle,
-        badges: []
-      },
-      exportConfig: {
-        style: analyzed.style || studioState.posterStyle,
-        ratio: detectedRatio
-      }
-    };
+    lastPhotoUrl = canvas.toDataURL('image/png');
+    const resultImg = document.getElementById('preview-result-img');
+    resultImg.src = lastPhotoUrl;
+    resultImg.style.display = 'block';
+    document.getElementById('preview-placeholder-box')?.style.setProperty('display', 'none');
+    document.getElementById('preview-modal')?.classList.remove('hidden');
+    showToast(`Foto produk berhasil dibuat. Sisa jatah hari ini: ${remaining}.`, 'info');
 
-    // generatePoster() (poster-maker.js) otomatis menulis entri teks ke window.StudioDB.
-    // Catat ID yang ada sekarang agar entri barunya bisa ditautkan ke riwayat akun/thumbnail.
-    const catalogIdsBefore = new Set(getDeviceCatalogIds());
-    const posterCanvas = await generatePoster(payload);
-
-    let historyTarget = null;
     try {
-      studioState.scenePreset = analyzed.sceneType || studioState.scenePreset;
-      studioState.generatedCopy = {
-        prompt,
-        title: analyzed.title,
-        subtitle: analyzed.subtitle,
-        badges: ['', '', ''],
-        style: payload.exportConfig.style
-      };
-      const config = captureProjectConfig();
-      // Rekam persis apa yang dipakai poster, bukan isi kolom form.
-      config.catalogText = { ...studioState.generatedCopy };
-      config.exportConfig = { ...payload.exportConfig };
-
-      historyTarget = await syncProjectHistory({
-        origin: 'poster',
-        config,
-        thumbnailSource: posterCanvas,
-        thumbnailFit: 'cover',
-        catalogEntryId: findNewDeviceEntryId(catalogIdsBefore)
-      });
+      await syncProjectHistory({ origin: 'poster', config: captureProjectConfig(), thumbnailSource: canvas });
     } catch (historyError) {
-      console.error('[History] Gagal menyinkronkan riwayat poster.', historyError);
-      showToast('Foto produk dibuat, tetapi riwayat gagal disimpan.', 'warning');
+      console.error('[History] Gagal menyimpan riwayat foto.', historyError);
+      showToast('Foto dibuat, tetapi riwayat gagal disimpan.', 'warning');
     }
-
-    showToast(
-      historyTarget === 'account'
-        ? 'Foto produk berhasil dibuat dan disimpan ke riwayat akun!'
-        : 'Foto produk berhasil dibuat!',
-      'info'
-    );
   } catch (error) {
-    console.error('[Poster Engine] Gagal membuat poster.', error);
-    showToast(error?.message || 'Gagal membuat foto produk.', 'error');
+    console.error('[AI Photo]', error);
+    if (error.code === 'login') requireLogin('Silakan masuk sekali lagi agar server mengenali akun Anda.');
+    else showToast(error?.message || 'Gagal membuat foto produk.', 'error');
   } finally {
+    loadingOverlay?.classList.add('hidden');
     if (wasAutoRotating && threeStudio.controls) threeStudio.controls.autoRotate = true;
     generateBtn.disabled = false;
     generateBtn.textContent = generateButtonLabel;
@@ -536,16 +514,14 @@ generateBtn?.addEventListener('click', async () => {
 });
 
 document.getElementById('download-png-btn')?.addEventListener('click', () => {
-  if (!aiPromptInput?.value.trim()) {
-    showToast('Tulis prompt foto produk terlebih dahulu sebelum mengunduh.', 'warning');
+  if (!lastPhotoUrl) {
+    showToast('Belum ada foto untuk diunduh.', 'warning');
     return;
   }
-  try {
-    downloadPosterPNG();
-  } catch (error) {
-    console.error('[Poster Engine] Gagal mengunduh poster.', error);
-    showToast(error?.message || 'Gagal mengunduh PNG.', 'error');
-  }
+  const link = document.createElement('a');
+  link.href = lastPhotoUrl;
+  link.download = `foto-produk-${Date.now()}.png`;
+  link.click();
 });
 
 const previewModal = document.getElementById('preview-modal');
@@ -600,8 +576,8 @@ function setField(id, value) {
   if (el) el.value = value || '';
 }
 
-function detectRatio(prompt) {
-  return /\b(9:16|story|vertikal|portrait)\b/i.test(prompt) ? '9:16' : studioState.ratio;
+function detectRatio() {
+  return studioState.ratio;
 }
 
 function notifyHistoryChanged() {
@@ -645,7 +621,7 @@ function captureProjectConfig() {
     catalogText: resolveCatalogText(prompt),
     exportConfig: {
       style: bound?.style || studioState.posterStyle,
-      ratio: detectRatio(prompt)
+      ratio: detectRatio()
     }
   };
 }

@@ -56,3 +56,7 @@ temp/
 .cache/
 *.tmp
 *.bak
+
+# Rahasia & data server
+private/cloudflare.php
+private/*.data.php
