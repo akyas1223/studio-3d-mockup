@@ -8,6 +8,12 @@ const DB_KEYS = {
   GEMINI_KEY: 'studio_gemini_api_key_v1'
 };
 
+export const HERMES_CONFIG = {
+  baseUrl: 'http://127.0.0.1:8642/v1',
+  apiKey: 'hermes-studio3d-key',
+  model: 'hermes-agent'
+};
+
 export function getGeminiApiKey() {
   try {
     return (localStorage.getItem(DB_KEYS.GEMINI_KEY) || '').trim();
@@ -67,6 +73,7 @@ export function saveCatalogHistory(item) {
       title: item.title || 'Produk 3D',
       subtitle: item.subtitle || '',
       badges: Array.isArray(item.badges) ? item.badges : [],
+      advice: item.advice || '',
       prompt: item.prompt || '',
       preset: item.preset || 'custom',
       style: item.style || 'playful',
@@ -131,40 +138,76 @@ export async function generateSceneSuggestion(fileName, presetValue = 'custom') 
   const cleanName = formatModelLabel(fileName);
   const presetHint = PRESET_PROMPTS[presetValue] ? `Gaya acuan: ${PRESET_PROMPTS[presetValue]}.` : '';
 
-  const prompt = `Kamu adalah art director foto produk e-commerce. Buat 1 deskripsi prompt latar belakang foto produk 3D untuk objek "${cleanName}". ${presetHint} Gunakan sudut pandang 45-degree tabletop atau flat-lay surface (bukan pedestal kecil) dengan pencahayaan studio cerah-hangat dan area tengah kosong untuk meletakkan produk. Tulis ringkas dalam bahasa Inggris (maksimal 28 kata), tanpa teks di gambar.`;
+  const systemPrompt = 'Kamu adalah art director foto produk e-commerce. Balas hanya 1 kalimat prompt latar belakang dalam bahasa Inggris (maksimal 28 kata), tanpa tanda kutip dan tanpa teks di gambar.';
+  const userContent = `Buat deskripsi latar foto produk 3D untuk objek "${cleanName}". ${presetHint} Gunakan sudut pandang 45-degree tabletop atau flat-lay surface dengan pencahayaan studio yang rapi dan area tengah kosong untuk objek.`;
 
   try {
-    const res = await fetch(`https://text.pollinations.ai/${encodeURIComponent(prompt)}`);
+    const res = await fetch(`${HERMES_CONFIG.baseUrl}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${HERMES_CONFIG.apiKey}`
+      },
+      body: JSON.stringify({
+        model: HERMES_CONFIG.model,
+        temperature: 0.6,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userContent }
+        ]
+      })
+    });
+
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const text = (await res.text()).trim();
+    const data = await res.json();
+    const text = (data?.choices?.[0]?.message?.content || '').trim();
     if (!text) throw new Error('Respons AI kosong');
     return text;
   } catch (err) {
     console.warn('Fallback Saran AI aktif:', err.message);
-    return PRESET_PROMPTS[presetValue] || `${cleanName} displayed on a clean studio pedestal, soft studio lighting, realistic shadows, no text`;
+    return PRESET_PROMPTS[presetValue] || `${cleanName} displayed on a clean studio tabletop, soft studio lighting, realistic shadows, no text`;
   }
 }
 
 export async function generateProductCopywriting(fileName, existingPrompt = '') {
   const cleanName = formatModelLabel(fileName);
-  const contextLine = existingPrompt ? `Suasana foto: ${existingPrompt}.` : '';
+  const contextLine = existingPrompt ? `Permintaan / suasana: ${existingPrompt}.` : '';
 
-  const prompt = `Buatkan konsep katalog produk cetak 3D dalam Bahasa Indonesia untuk objek "${cleanName}". ${contextLine}
-Balas HANYA dengan format persis 6 baris berikut tanpa nomor atau tanda kutip:
-JUDUL: <maksimal 4 kata menarik>
-SUBJUDUL: <1 kalimat singkat menarik>
-BADGE1: <maksimal 2 kata keunggulan>
-BADGE2: <maksimal 2 kata keunggulan>
-BADGE3: <maksimal 2 kata keunggulan>
-GAYA: <pilih tepat satu kata: playful atau clean>`;
+  const systemPrompt = [
+    'Kamu adalah asisten katalog produk cetak 3D dalam Bahasa Indonesia.',
+    'Balas HANYA dengan format persis 7 baris berikut tanpa markdown atau nomor:',
+    'SARAN: <2 kalimat saran praktis gaya visual & cara memasarkan produk ini untuk pemula>',
+    'JUDUL: <maksimal 4 kata menarik>',
+    'SUBJUDUL: <1 kalimat singkat maksimal 8 kata>',
+    'BADGE1: <maksimal 2 kata keunggulan>',
+    'BADGE2: <maksimal 2 kata keunggulan>',
+    'BADGE3: <maksimal 2 kata keunggulan>',
+    'GAYA: <pilih tepat satu kata: playful atau clean>'
+  ].join('\n');
 
   const inferStyleFromText = (text) =>
     /\b(minimal|clean|modern|desk|meja kerja|monochrome|elegan|profesional)\b/i.test(text) ? 'clean' : 'playful';
 
   try {
-    const res = await fetch(`https://text.pollinations.ai/${encodeURIComponent(prompt)}`);
+    const res = await fetch(`${HERMES_CONFIG.baseUrl}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${HERMES_CONFIG.apiKey}`
+      },
+      body: JSON.stringify({
+        model: HERMES_CONFIG.model,
+        temperature: 0.5,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: `Buatkan konsep katalog produk cetak 3D untuk objek "${cleanName}". ${contextLine}` }
+        ]
+      })
+    });
+
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const raw = await res.text();
+    const data = await res.json();
+    const raw = data?.choices?.[0]?.message?.content || '';
 
     const extractField = (label, fallback) => {
       const match = raw.match(new RegExp(`${label}\\s*:\\s*(.+)`, 'i'));
@@ -179,6 +222,7 @@ GAYA: <pilih tepat satu kata: playful atau clean>`;
         : inferStyleFromText(existingPrompt);
 
     return {
+      advice: extractField('SARAN', 'Gunakan pencahayaan lembut dan sudut pandang jelas agar bentuk produk mudah dikenali pembeli.'),
       title: extractField('JUDUL', cleanName),
       subtitle: extractField('SUBJUDUL', 'Desain presisi untuk kebutuhan harian & koleksi'),
       badges: [
@@ -191,6 +235,7 @@ GAYA: <pilih tepat satu kata: playful atau clean>`;
   } catch (err) {
     console.warn('Fallback Copywriting AI aktif:', err.message);
     return {
+      advice: 'Gunakan pencahayaan terang dan latar yang tidak ramai agar detail produk menonjol.',
       title: cleanName,
       subtitle: 'Produk 3D custom dengan detail rapi dan tampilan modern',
       badges: ['Presisi 3D', 'Kualitas Rapi', 'Siap Kirim'],
@@ -200,21 +245,72 @@ GAYA: <pilih tepat satu kata: playful atau clean>`;
 }
 
 // ---------------------------------------------------------
-// 4. ANALISIS PROMPT GRATIS DENGAN GEMINI 2.5 FLASH (Free Tier)
+// 4. ASISTEN AWAM & ANALISIS KATALOG DENGAN HERMES AGENT
 // ---------------------------------------------------------
+export async function askHermesAssistant(userQuestion, chatHistory = []) {
+  const cleanQuestion = String(userQuestion || '').trim();
+  if (!cleanQuestion) return 'Silakan tulis pertanyaan kamu terlebih dahulu.';
+
+  const systemPrompt = [
+    'Kamu adalah asisten ramah di aplikasi "3D Product Studio".',
+    'Pengguna bisa saja pemula yang belum paham istilah 3D, desain, atau jualan online.',
+    'Panduan aplikasi: (1) Pilih/unggah file 3D (.stl) di tab Model, (2) Atur posisi/kamera di tab Studio, (3) Tulis permintaan di tab Katalog AI lalu klik Generate Foto Produk (.PNG) untuk mendapat saran sekaligus poster siap edar.',
+    'Jawab dengan bahasa Indonesia yang hangat, jelas, singkat, dan mudah dipahami tanpa istilah teknis berlebih.'
+  ].join(' ');
+
+  const safeHistory = Array.isArray(chatHistory)
+    ? chatHistory
+        .slice(-6)
+        .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
+        .map((m) => ({ role: m.role, content: m.content.slice(0, 800) }))
+    : [];
+
+  try {
+    const res = await fetch(`${HERMES_CONFIG.baseUrl}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${HERMES_CONFIG.apiKey}`
+      },
+      body: JSON.stringify({
+        model: HERMES_CONFIG.model,
+        temperature: 0.6,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          ...safeHistory,
+          { role: 'user', content: cleanQuestion }
+        ]
+      })
+    });
+
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    return (data?.choices?.[0]?.message?.content || '').trim() || 'AI Agent belum memberikan balasan.';
+  } catch (err) {
+    console.warn('[Hermes Assistant]', err.message);
+    return 'AI Agent lokal sedang tidak merespons. Pastikan layanan hermes-gateway aktif di mesin lokal, atau langsung gunakan menu Katalog AI.';
+  }
+}
+
 export function inferCatalogFromPrompt(prompt = '', fileName = '') {
   const text = `${prompt} ${fileName}`.toLowerCase();
   const cleanTitle = formatModelLabel(fileName) || 'Produk 3D';
 
   let sceneType = 'minimal-pastel';
+  let advice = 'Konsep latar bersih dipilih agar bentuk utama produk terlihat jelas dan siap dipasang di katalog.';
+
   if (/\b(kayu|wood|hangat|warm|coklat|sore|cozy|meja makan)\b/.test(text)) {
     sceneType = 'warm-wood';
+    advice = 'Nuansa kayu hangat dipilih agar produk terasa akrab, natural, dan cocok untuk pajangan rumah.';
   } else if (/\b(natal|christmas|kado|gift|bokeh|lampu|festive|meriah|hadiah)\b/.test(text)) {
     sceneType = 'festive-bokeh';
+    advice = 'Suasana lampu bokeh dipilih agar produk tampak menarik sebagai ide kado atau edisi spesial.';
   } else if (/\b(kerja|desk|setup|keyboard|tech|gaming|modern|kantor)\b/.test(text)) {
     sceneType = 'modern-desk';
+    advice = 'Gaya meja kerja modern dipilih agar produk terlihat rapi dan fungsional untuk kebutuhan sehari-hari.';
   } else if (/\b(gelap|dark|dramatis|dramatic|hitam|neon|mewah|luxury)\b/.test(text)) {
     sceneType = 'studio-dark';
+    advice = 'Latar gelap studio dipilih untuk menonjolkan kontras dan memberi kesan eksklusif pada produk.';
   }
 
   const style = /\b(minimal|clean|modern|elegan|profesional|desk|meja kerja)\b/.test(text)
@@ -224,30 +320,92 @@ export function inferCatalogFromPrompt(prompt = '', fileName = '') {
   return {
     title: cleanTitle,
     subtitle: 'Cetak 3D Presisi • Siap Pajang & Hadiah',
+    badges: ['Desain 3D', 'Siap Edar', 'Edisi Katalog'],
+    advice,
+    description: `Model ${cleanTitle} mengikuti desain 3D yang diunggah. Lengkapi fungsi, ukuran, bahan, dan isi paket sesuai spesifikasi produk sebelum dipublikasikan ke toko online.`,
     sceneType,
     style
   };
 }
 
+export async function analyzePromptWithHermes({
+  baseUrl = HERMES_CONFIG.baseUrl,
+  apiKey = HERMES_CONFIG.apiKey,
+  model = HERMES_CONFIG.model,
+  prompt = '',
+  fileName = ''
+} = {}) {
+  const fallback = inferCatalogFromPrompt(prompt, fileName);
+  const cleanUrl = String(baseUrl || '').replace(/\/+$/, '');
+  if (!cleanUrl) return fallback;
+
+  const systemPrompt = [
+    'Kamu adalah konsultan desain & pemasaran katalog produk cetak 3D dalam Bahasa Indonesia.',
+    'Pengguna bisa mengetik permintaan singkat atau awam (misalnya "buatkan menjadi keren").',
+    'Tugasmu: (1) berikan saran singkat (`advice`) mengapa pilihan gaya/latar cocok & cara menonjolkannya agar siap edar, (2) susun judul, subjudul, 3 badge singkat, dan deskripsi katalog.',
+    'Balas HANYA JSON valid tanpa markdown fence dengan kunci persis:',
+    '{"advice":"2 kalimat saran ramah tentang pilihan tema, sudut pandang, dan nilai jual produk","title":"nama produk maksimal 4 kata","subtitle":"1 kalimat singkat maksimal 8 kata","badges":["badge 1","badge 2","badge 3"],"description":"deskripsi listing e-commerce faktual maksimal 450 karakter","sceneType":"minimal-pastel","style":"playful"}',
+    'sceneType wajib salah satu dari: warm-wood, festive-bokeh, minimal-pastel, modern-desk, studio-dark.',
+    'style wajib salah satu dari: playful atau clean.'
+  ].join(' ');
+
+  const userContent = `Nama file model 3D: "${formatModelLabel(fileName)}". Permintaan pengguna: "${(prompt || '').trim() || 'Buatkan poster katalog produk yang menarik dan siap jual'}".`;
+
+  try {
+    const headers = { 'Content-Type': 'application/json' };
+    if (apiKey) headers.Authorization = `Bearer ${String(apiKey).trim()}`;
+
+    const res = await fetch(`${cleanUrl}/chat/completions`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        model,
+        temperature: 0.5,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userContent }
+        ]
+      })
+    });
+
+    if (!res.ok) return fallback;
+    const data = await res.json();
+    const rawContent = data?.choices?.[0]?.message?.content || '';
+    const jsonMatch = rawContent.match(/\{[\s\S]*\}/);
+    const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : rawContent);
+
+    const allowedScenes = ['warm-wood', 'festive-bokeh', 'minimal-pastel', 'modern-desk', 'studio-dark'];
+    const badges = Array.isArray(parsed.badges)
+      ? parsed.badges.map((b) => String(b || '').trim()).filter(Boolean).slice(0, 3)
+      : [];
+
+    return {
+      advice: String(parsed.advice || fallback.advice).trim().slice(0, 400),
+      title: String(parsed.title || fallback.title).trim().slice(0, 48),
+      subtitle: String(parsed.subtitle || fallback.subtitle).trim().slice(0, 80),
+      badges: badges.length > 0 ? badges : fallback.badges,
+      description: String(parsed.description || fallback.description).trim().slice(0, 600),
+      sceneType: allowedScenes.includes(parsed.sceneType) ? parsed.sceneType : fallback.sceneType,
+      style: parsed.style === 'clean' ? 'clean' : 'playful'
+    };
+  } catch (err) {
+    console.warn('[Hermes] Menggunakan fallback lokal:', err.message);
+    return fallback;
+  }
+}
+
 export async function analyzePromptWithGemini({ apiKey, prompt = '', fileName = '' }) {
   const fallback = inferCatalogFromPrompt(prompt, fileName);
   const cleanKey = String(apiKey || '').trim();
-  if (!cleanKey) return fallback;
+  if (!cleanKey) return analyzePromptWithHermes({ prompt, fileName });
 
   const instruction = [
     `Nama file model 3D: "${formatModelLabel(fileName)}"`,
     `Prompt pengguna: "${(prompt || '').trim() || 'Foto produk studio elegan'}"`,
     '',
-    'Tugas: Buat metadata poster katalog produk e-commerce dalam Bahasa Indonesia.',
-    'Pilih sceneType yang paling cocok dari daftar persis ini:',
-    '- "warm-wood" (meja kayu hangat & cahaya lembut)',
-    '- "festive-bokeh" (suasana kado/hangat dengan lampu bokeh)',
-    '- "minimal-pastel" (studio minimalis cerah & bersih)',
-    '- "modern-desk" (meja kerja modern & rapi)',
-    '- "studio-dark" (studio gelap elegan & dramatis)',
-    '',
+    'Tugas: Buat metadata poster dan deskripsi listing e-commerce dalam Bahasa Indonesia.',
     'Balas HANYA JSON valid dengan format:',
-    '{"title":"maksimal 4 kata","subtitle":"1 kalimat singkat maksimal 8 kata","sceneType":"...","style":"playful atau clean"}'
+    '{"title":"nama produk maksimal 4 kata","subtitle":"1 kalimat singkat maksimal 8 kata","description":"deskripsi listing faktual maksimal 450 karakter","sceneType":"minimal-pastel","style":"playful"}'
   ].join('\n');
 
   try {
@@ -271,8 +429,10 @@ export async function analyzePromptWithGemini({ apiKey, prompt = '', fileName = 
 
     const allowedScenes = ['warm-wood', 'festive-bokeh', 'minimal-pastel', 'modern-desk', 'studio-dark'];
     return {
+      ...fallback,
       title: String(parsed.title || fallback.title).trim().slice(0, 48),
       subtitle: String(parsed.subtitle || fallback.subtitle).trim().slice(0, 80),
+      description: String(parsed.description || fallback.description).trim().slice(0, 600),
       sceneType: allowedScenes.includes(parsed.sceneType) ? parsed.sceneType : fallback.sceneType,
       style: parsed.style === 'clean' ? 'clean' : 'playful'
     };
@@ -308,8 +468,7 @@ export async function generateProductPhotoWithGemini({
     `User instruction: "${userInstruction}"`,
     'Requirements:',
     '- Integrate the 3D object naturally into the requested scene with matching camera perspective, realistic contact shadows, and cohesive studio lighting.',
-    '- If the user asks to place or add another object (e.g., placing a Rubik\'s cube on a holder) or props, compose them realistically interacting with the 3D object.',
-    '- Commercial product photography quality, crisp focus, no watermark.'
+    '- Commercial product photography quality, crisp focus, no text, no watermark, no logo.'
   ].join('\n');
 
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${encodeURIComponent(cleanKey)}`;
@@ -337,9 +496,6 @@ export async function generateProductPhotoWithGemini({
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     const apiMsg = data?.error?.message || `HTTP ${response.status}`;
-    if (/limit:\s*0|quota/i.test(apiMsg)) {
-      throw new Error('Kuota gambar Gemini API tidak tersedia pada Free Tier (limit: 0). Aktifkan Billing di Google AI Studio untuk generate gambar.');
-    }
     throw new Error(`Gemini API gagal: ${apiMsg.split('\n')[0]}`);
   }
 
@@ -347,7 +503,7 @@ export async function generateProductPhotoWithGemini({
   const imagePart = parts.find((p) => p.inlineData?.data);
   if (!imagePart) {
     const textReply = parts.find((p) => p.text)?.text;
-    throw new Error(textReply || 'Gemini tidak mengembalikan gambar. Coba ubah prompt Anda.');
+    throw new Error(textReply || 'Gemini tidak mengembalikan gambar.');
   }
 
   const outMime = imagePart.inlineData.mimeType || 'image/png';
@@ -371,7 +527,7 @@ export function buildAIBackgroundURL(scenePrompt, ratio = '1:1') {
 export function loadImageElement(url) {
   return new Promise((resolve, reject) => {
     const img = new Image();
-    img.crossOrigin = 'anonymous'; // Penting agar canvas poster tidak tainted saat export .PNG
+    img.crossOrigin = 'anonymous';
     img.onload = () => resolve(img);
     img.onerror = () => reject(new Error('Gagal memuat gambar latar AI'));
     img.src = url;
@@ -382,7 +538,6 @@ export function loadImageElement(url) {
 // 6. BINDING OTOMATIS KE ELEMEN studio.html
 // ---------------------------------------------------------
 function initStudioDatabaseBindings() {
-  // Jika main.js sudah mengelola event tombol AI & validasi file, hindari listener ganda
   if (window.__studioMainHandlesAI) return;
 
   const stlInput = document.getElementById('stl-upload');
@@ -398,7 +553,6 @@ function initStudioDatabaseBindings() {
   const badge2Input = document.getElementById('badge-2');
   const badge3Input = document.getElementById('badge-3');
 
-  // Validasi saat file dipilih di #stl-upload
   if (stlInput) {
     stlInput.addEventListener('change', () => {
       const file = stlInput.files && stlInput.files[0];
@@ -413,7 +567,6 @@ function initStudioDatabaseBindings() {
     });
   }
 
-  // Isi otomatis prompt dasar saat memilih preset di #scene-preset
   if (presetSelect && promptTextarea) {
     presetSelect.addEventListener('change', () => {
       const val = presetSelect.value;
@@ -423,7 +576,6 @@ function initStudioDatabaseBindings() {
     });
   }
 
-  // Tombol "Saran AI" (#ai-suggest-btn)
   if (suggestBtn && promptTextarea) {
     suggestBtn.addEventListener('click', async () => {
       const file = stlInput && stlInput.files && stlInput.files[0];
@@ -446,14 +598,12 @@ function initStudioDatabaseBindings() {
     });
   }
 
-  // Tombol "Buat Teks AI" (#ai-copywrite-btn)
   if (copywriteBtn) {
     copywriteBtn.addEventListener('click', async () => {
       const file = stlInput && stlInput.files && stlInput.files[0];
       const currentTitle = titleInput ? titleInput.value.trim() : '';
       const currentPrompt = promptTextarea ? promptTextarea.value.trim() : '';
 
-      // Cek jika belum ada file .stl maupun judul/prompt
       if (!file && !currentTitle && !currentPrompt) {
         alert('Unggah file .stl atau isi nama/prompt produk terlebih dahulu sebelum memakai Buat Teks AI.');
         return;
@@ -478,8 +628,8 @@ function initStudioDatabaseBindings() {
   }
 }
 
-// Ekspos ke window agar mudah dipanggil oleh script non-module atau poster-maker.js
 window.StudioDB = {
+  HERMES_CONFIG,
   getSavedTheme,
   getCatalogHistory,
   saveCatalogHistory,
@@ -488,6 +638,8 @@ window.StudioDB = {
   setGeminiApiKey,
   clearGeminiApiKey,
   inferCatalogFromPrompt,
+  analyzePromptWithHermes,
+  askHermesAssistant,
   analyzePromptWithGemini,
   generateProductPhotoWithGemini,
   validateStlFile,

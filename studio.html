@@ -9,6 +9,214 @@
   </script>
   <link rel="stylesheet" href="css/theme.css">
   <link rel="stylesheet" href="css/studio.css">
+  <style>
+    .hermes-widget-card {
+      width: min(440px, 95vw);
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      border-radius: 20px;
+      overflow: hidden;
+      background: #f3f5fa;
+      color: #1e293b;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.35);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+    }
+    [data-theme="dark"] .hermes-widget-card {
+      background: #141b2d;
+      color: #f1f5f9;
+      border-color: rgba(148, 163, 184, 0.2);
+    }
+    .hermes-widget-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+    }
+    [data-theme="dark"] .hermes-widget-header {
+      background: rgba(20, 27, 45, 0.9);
+    }
+    .hermes-icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      background: transparent;
+      color: inherit;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .hermes-power-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: none;
+      background: #fee2e2;
+      color: #ef4444;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .hermes-agent-title {
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+    .hermes-banner {
+      margin: 10px 14px 4px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: #e0f2fe;
+      color: #0369a1;
+      font-size: 0.78rem;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      line-height: 1.35;
+    }
+    [data-theme="dark"] .hermes-banner {
+      background: rgba(14, 165, 233, 0.16);
+      color: #7dd3fc;
+    }
+    .hermes-status-pill {
+      align-self: center;
+      margin: 6px 0 2px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.22);
+      font-size: 0.74rem;
+      font-weight: 600;
+    }
+    .hermes-stream-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .hermes-msg-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+    }
+    .hermes-msg-row.user {
+      justify-content: flex-end;
+    }
+    .hermes-avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+      color: #fff;
+      font-size: 0.8rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .hermes-msg-col {
+      max-width: 82%;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .hermes-meta {
+      font-size: 0.72rem;
+      opacity: 0.7;
+      display: flex;
+      gap: 6px;
+    }
+    .hermes-bubble {
+      padding: 11px 13px;
+      border-radius: 14px;
+      background: #ffffff;
+      color: #0f172a;
+      font-size: 0.84rem;
+      line-height: 1.5;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    [data-theme="dark"] .hermes-bubble {
+      background: #1e293b;
+      color: #f8fafc;
+    }
+    .hermes-msg-row.user .hermes-bubble {
+      background: #2563eb;
+      color: #ffffff;
+    }
+    .hermes-composer-wrap {
+      padding: 10px 14px 12px;
+      background: rgba(255, 255, 255, 0.9);
+      border-top: 1px solid rgba(148, 163, 184, 0.2);
+    }
+    [data-theme="dark"] .hermes-composer-wrap {
+      background: rgba(20, 27, 45, 0.95);
+    }
+    .hermes-input-box {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(148, 163, 184, 0.12);
+      color: inherit;
+      font-size: 0.86rem;
+      outline: none;
+    }
+    .hermes-toolbar {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px;
+    }
+    .hermes-tool-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #3b82f6;
+      font-size: 16px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .hermes-tool-btn:hover {
+      background: rgba(59, 130, 246, 0.12);
+    }
+    .hermes-send-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: none;
+      background: #2563eb;
+      color: #ffffff;
+      font-size: 15px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .hermes-send-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  </style>
   <script type="importmap">
     {
       "imports": {
@@ -38,9 +246,9 @@
       <h1 class="studio-title">3D Product Studio</h1>
     </div>
     <div class="topbar-right">
-      <button type="button" id="gemini-key-btn" class="btn-outline-sm key-pill-btn" title="Atur Google Gemini API Key">
+      <button type="button" id="gemini-key-btn" class="btn-outline-sm key-pill-btn" title="Live Chat ke Hermes AI Agent">
         <span id="gemini-key-dot" class="key-dot" aria-hidden="true"></span>
-        API Key
+        Tanya AI Agent
       </button>
       <button type="button" id="history-btn" class="btn-outline-sm">Riwayat</button>
       <div id="auth-nav-slot" class="auth-nav-slot">
@@ -170,11 +378,14 @@
         </section>
       </div>
 
-      <!-- TAB 3: Katalog AI (Hanya 1 Kotak Prompt) -->
+      <!-- TAB 3: Katalog AI (Saran & Poster Siap Edar) -->
       <div class="tab-content" id="tab-catalog">
         <section class="control-group">
-          <label class="group-title" for="ai-prompt">Prompt Foto Produk AI</label>
-          <textarea id="ai-prompt" class="textarea-input prompt-hero-input" rows="4" placeholder="Deskripsikan suasana atau latar foto produk yang Anda inginkan..."></textarea>
+          <label class="group-title" for="ai-prompt">Permintaan & Saran AI Agent</label>
+          <textarea id="ai-prompt" class="textarea-input prompt-hero-input" rows="4" placeholder="Tulis keinginanmu secara santai, misal: 'buatkan menjadi keren buat pajangan meja'. Hermes akan menyarankan konsep lalu menyusun poster siap edar."></textarea>
+          <div id="ai-advice-box" class="listing-note" style="margin-top:10px; padding:10px 12px; border-radius:10px; border:1px solid rgba(148,163,184,0.25);">
+            <strong>Saran Hermes AI:</strong> Tulis permintaanmu lalu klik <em>Generate Foto Produk (.PNG)</em> untuk mendapat saran gaya, latar, dan teks katalog siap edar.
+          </div>
         </section>
       </div>
 
@@ -194,7 +405,7 @@
   <div id="preview-modal" class="modal-backdrop hidden">
     <div class="modal-glass-card">
       <div class="modal-header">
-        <h3>Pratinjau Katalog</h3>
+        <h3>Pratinjau Katalog Siap Edar</h3>
         <button type="button" id="close-modal-btn" class="btn-outline-sm">Tutup</button>
       </div>
       <div class="modal-body">
@@ -204,6 +415,38 @@
             <p id="preview-summary-text"></p>
           </div>
         </div>
+        <section class="marketplace-listing" aria-labelledby="listing-title">
+          <div id="preview-ai-advice" class="listing-note" style="margin-bottom:10px; padding:10px 12px; border-radius:10px; border:1px solid rgba(148,163,184,0.25);">
+            <strong>Saran Hermes AI:</strong> Konsep poster &amp; materi listing disiapkan agar produk mudah dikenali calon pembeli.
+          </div>
+          <div class="listing-heading">
+            <h4 id="listing-title">Materi produk untuk marketplace</h4>
+            <label class="listing-field listing-marketplace-field" for="listing-marketplace">
+              <span>Marketplace tujuan</span>
+              <select id="listing-marketplace" class="select-input">
+                <option value="Tokopedia">Tokopedia</option>
+                <option value="Shopee">Shopee</option>
+                <option value="TikTok Shop">TikTok Shop</option>
+                <option value="Lazada">Lazada</option>
+                <option value="Umum">Umum</option>
+              </select>
+            </label>
+          </div>
+          <label class="listing-field" for="listing-product-title">
+            <span>Judul produk</span>
+            <input id="listing-product-title" class="text-input" type="text" maxlength="120">
+          </label>
+          <label class="listing-field" for="listing-price">
+            <span>Harga jual (Rp)</span>
+            <input id="listing-price" class="text-input" type="number" min="0" step="1000" inputmode="numeric" placeholder="Isi harga produk">
+          </label>
+          <label class="listing-field" for="listing-description">
+            <span>Deskripsi produk</span>
+            <textarea id="listing-description" class="textarea-input" rows="5"></textarea>
+          </label>
+          <p class="listing-note">Pastikan harga, ukuran, bahan, stok, dan variasi sudah sesuai sebelum dipasang di toko.</p>
+          <button type="button" id="copy-listing-btn" class="btn-outline-sm w-full">Salin Materi Listing</button>
+        </section>
       </div>
       <div class="modal-footer">
         <button type="button" id="edit-again-btn" class="btn-outline-sm">Edit</button>
@@ -223,26 +466,44 @@
     </div>
   </div>
 
-  <!-- Modal Pengaturan Google Gemini API Key -->
+  <!-- Modal Live Chat Hermes AI Agent (Otomatis ke AI Agent, Bukan Manusia) -->
   <div id="gemini-key-modal" class="auth-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gemini-key-title">
-    <div class="auth-modal-card">
-      <div class="auth-modal-header">
-        <h3 id="gemini-key-title">Google Gemini API Key</h3>
-        <button type="button" id="close-gemini-key-btn" class="auth-close-btn">Tutup</button>
+    <div class="hermes-widget-card">
+      <div class="hermes-widget-header">
+        <button type="button" id="close-gemini-key-btn" class="hermes-icon-btn" title="Tutup jendela">✕</button>
+        <span id="gemini-key-title" class="hermes-agent-title">Hermes AI</span>
+        <button type="button" id="clear-gemini-key-btn" class="hermes-power-btn" title="Reset sesi obrolan AI">⏻</button>
       </div>
-      <p class="key-modal-desc">
-        Masukkan API Key dari <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> agar AI dapat menggabungkan model 3D Anda langsung dengan foto produk. Key hanya disimpan di browser Anda.
-      </p>
-      <form id="gemini-key-form" class="auth-form">
-        <div class="auth-field">
-          <label for="gemini-key-input">Gemini API Key</label>
-          <input type="password" id="gemini-key-input" placeholder="Masukkan Gemini API Key Anda..." autocomplete="off" required>
-        </div>
-        <div class="key-modal-actions">
-          <button type="button" id="clear-gemini-key-btn" class="btn-outline-sm">Hapus Key</button>
-          <button type="submit" class="auth-submit-btn">Simpan API Key</button>
-        </div>
-      </form>
+
+      <div class="hermes-banner">
+        <span>🔊</span>
+        <span>Live ke AI Agent lokal (Hermes) — bukan CS manusia. Semua bantuan &amp; saran katalog dijawab otomatis oleh AI.</span>
+      </div>
+
+      <div class="hermes-status-pill" id="hermes-live-badge">Hermes AI Agent melayani Anda</div>
+
+      <div id="hermes-chat-history" class="hermes-stream-body"></div>
+
+      <div class="hermes-composer-wrap">
+        <form id="gemini-key-form">
+          <input
+            type="text"
+            id="gemini-key-input"
+            class="hermes-input-box"
+            placeholder="Ketik pesan ke Hermes AI Agent..."
+            autocomplete="off"
+            required
+          >
+          <div class="hermes-toolbar">
+            <button type="button" id="hermes-tool-reset" class="hermes-tool-btn" title="Mulai ulang percakapan">↺</button>
+            <button type="button" id="hermes-tool-guide" class="hermes-tool-btn" title="Tanya langkah pakai studio">🧭</button>
+            <button type="button" id="hermes-tool-color" class="hermes-tool-btn" title="Saran warna & latar produk">🎨</button>
+            <button type="button" id="hermes-tool-copy" class="hermes-tool-btn" title="Ide judul & promosi jualan">✨</button>
+            <button type="button" id="hermes-tool-apply" class="hermes-tool-btn" title="Salin pesan terakhir ke Prompt Katalog AI">📋</button>
+            <button type="submit" id="hermes-send-btn" class="hermes-send-btn" title="Kirim ke Hermes AI Agent">➤</button>
+          </div>
+        </form>
+      </div>
     </div>
   </div>
 
@@ -294,5 +555,141 @@
   <script src="js/theme.js"></script>
   <script type="module" src="js/database.js"></script>
   <script type="module" src="js/main.js"></script>
+  <script type="module">
+    import { askHermesAssistant } from './js/database.js';
+
+    const modal = document.getElementById('gemini-key-modal');
+    const openBtn = document.getElementById('gemini-key-btn');
+    const closeBtn = document.getElementById('close-gemini-key-btn');
+    const resetBtn = document.getElementById('clear-gemini-key-btn');
+    const toolReset = document.getElementById('hermes-tool-reset');
+    const toolGuide = document.getElementById('hermes-tool-guide');
+    const toolColor = document.getElementById('hermes-tool-color');
+    const toolCopy = document.getElementById('hermes-tool-copy');
+    const toolApply = document.getElementById('hermes-tool-apply');
+    const form = document.getElementById('gemini-key-form');
+    const input = document.getElementById('gemini-key-input');
+    const sendBtn = document.getElementById('hermes-send-btn');
+    const chatBody = document.getElementById('hermes-chat-history');
+    const badge = document.getElementById('hermes-live-badge');
+
+    let history = [];
+    let busy = false;
+    let lastAiReply = '';
+
+    function formatClock() {
+      const now = new Date();
+      const tgl = `${now.getDate()}/${now.getMonth() + 1}/${now.getFullYear()}`;
+      const jam = now.toTimeString().slice(0, 8);
+      return `${tgl}, ${jam}`;
+    }
+
+    function renderWelcome() {
+      if (!chatBody) return;
+      chatBody.innerHTML = '';
+      appendMessage(
+        'Hermes AI',
+        'Halo! Selamat datang di 3D Product Studio.\n\nSaya Hermes AI Agent (bukan CS manusia). Kamu bisa tanya:\n• Langkah upload model 3D (.STL) & atur tampilan\n• Saran warna, bahan, dan pencahayaan produk\n• Ide judul & promosi katalog biar siap edar',
+        false
+      );
+    }
+
+    function appendMessage(sender, text, isUser = false) {
+      if (!chatBody) return null;
+      const row = document.createElement('div');
+      row.className = `hermes-msg-row ${isUser ? 'user' : 'ai'}`;
+
+      if (!isUser) {
+        const avatar = document.createElement('div');
+        avatar.className = 'hermes-avatar';
+        avatar.textContent = 'H';
+        row.appendChild(avatar);
+      }
+
+      const col = document.createElement('div');
+      col.className = 'hermes-msg-col';
+
+      const meta = document.createElement('div');
+      meta.className = 'hermes-meta';
+      meta.textContent = isUser ? `Kamu • ${formatClock()}` : `${sender} • ${formatClock()}`;
+
+      const bubble = document.createElement('div');
+      bubble.className = 'hermes-bubble';
+      bubble.textContent = text;
+
+      col.appendChild(meta);
+      col.appendChild(bubble);
+      row.appendChild(col);
+      chatBody.appendChild(row);
+      chatBody.scrollTop = chatBody.scrollHeight;
+      return bubble;
+    }
+
+    async function sendPrompt(question) {
+      const clean = String(question || '').trim();
+      if (!clean || busy) return;
+
+      busy = true;
+      if (input) {
+        input.value = '';
+        input.disabled = true;
+      }
+      if (sendBtn) sendBtn.disabled = true;
+      if (badge) badge.textContent = 'Hermes AI Agent sedang membalas...';
+
+      appendMessage('Kamu', clean, true);
+      const replyBubble = appendMessage('Hermes AI', 'Menghubungkan ke Hermes AI Agent...', false);
+
+      try {
+        const answer = await askHermesAssistant(clean, history);
+        lastAiReply = answer;
+        if (replyBubble) replyBubble.textContent = answer;
+        history.push({ role: 'user', content: clean }, { role: 'assistant', content: answer });
+        history = history.slice(-8);
+      } finally {
+        if (badge) badge.textContent = 'Hermes AI Agent melayani Anda';
+        if (input) {
+          input.disabled = false;
+          input.focus();
+        }
+        if (sendBtn) sendBtn.disabled = false;
+        busy = false;
+        if (chatBody) chatBody.scrollTop = chatBody.scrollHeight;
+      }
+    }
+
+    renderWelcome();
+
+    openBtn?.addEventListener('click', () => {
+      modal?.classList.remove('hidden');
+      setTimeout(() => input?.focus(), 40);
+    });
+    closeBtn?.addEventListener('click', () => modal?.classList.add('hidden'));
+    resetBtn?.addEventListener('click', () => {
+      history = [];
+      lastAiReply = '';
+      renderWelcome();
+    });
+    toolReset?.addEventListener('click', () => {
+      history = [];
+      lastAiReply = '';
+      renderWelcome();
+    });
+    toolGuide?.addEventListener('click', () => sendPrompt('Aku baru mulai, langkahnya apa saja di studio 3D ini?'));
+    toolColor?.addEventListener('click', () => sendPrompt('Saran warna, bahan, dan pencahayaan apa yang bagus untuk produk 3D ini?'));
+    toolCopy?.addEventListener('click', () => sendPrompt('Buatkan ide judul dan kalimat promosi singkat untuk katalog produk 3D ini.'));
+    toolApply?.addEventListener('click', () => {
+      const promptBox = document.getElementById('ai-prompt');
+      if (promptBox && lastAiReply) {
+        promptBox.value = lastAiReply.slice(0, 350);
+        modal?.classList.add('hidden');
+      }
+    });
+
+    form?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      sendPrompt(input?.value || '');
+    });
+  </script>
 </body>
 </html>

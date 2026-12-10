@@ -15,6 +15,7 @@ import {
   analyzePromptWithGemini,
   clearGeminiApiKey,
   generateProductCopywriting,
+  generateProductPhotoWithGemini,
   generateSceneSuggestion,
   getGeminiApiKey,
   saveCatalogHistory,
@@ -411,6 +412,20 @@ ratioButtons.forEach((btn) => {
 // 9. Tombol Generate Foto Produk (Gemini 2.5 Flash Free Tier + Studio HD)
 const generateBtn = document.getElementById('generate-btn');
 const generateButtonLabel = generateBtn?.textContent || 'Generate Foto Produk (.PNG)';
+
+function prepareMarketplaceListing({ title, description: productDescription, subtitle, fileName }) {
+  const productTitle = document.getElementById('listing-product-title');
+  const description = document.getElementById('listing-description');
+  if (!productTitle || !description) return;
+
+  const baseTitle = title || fileName.replace(/\.stl$/i, '').replace(/[-_]/g, ' ');
+  productTitle.value = baseTitle;
+  description.value = [
+    productDescription || subtitle,
+    'Silakan konfirmasi ukuran, bahan, warna, waktu pengerjaan, dan ketersediaan sebelum membeli.'
+  ].filter(Boolean).join('\n\n');
+}
+
 generateBtn?.addEventListener('click', async () => {
   if (!studioState.hasModel) {
     showToast('Muat model 3D terlebih dahulu.', 'warning');
@@ -469,8 +484,35 @@ generateBtn?.addEventListener('click', async () => {
 
     // generatePoster() (poster-maker.js) otomatis menulis entri teks ke window.StudioDB.
     // Catat ID yang ada sekarang agar entri barunya bisa ditautkan ke riwayat akun/thumbnail.
+    let composedProductPhoto = '';
+    let photoGenerationError = null;
+    try {
+      const snapshotDataUrl = threeStudio.captureTransparentSnapshot({
+        aspectRatio: detectedRatio === '9:16' ? 9 / 16 : 1
+      });
+      composedProductPhoto = await generateProductPhotoWithGemini({
+        apiKey: geminiApiKey,
+        snapshotDataUrl,
+        prompt,
+        ratio: detectedRatio,
+        fileName: studioState.fileName
+      });
+    } catch (error) {
+      photoGenerationError = error;
+      console.warn('[Product Photo] Menggunakan poster fallback dari model 3D.', error);
+    }
+
     const catalogIdsBefore = new Set(getDeviceCatalogIds());
-    const posterCanvas = await generatePoster(payload);
+    const posterCanvas = await generatePoster({
+      ...payload,
+      backgroundImage: composedProductPhoto || undefined
+    });
+    prepareMarketplaceListing({
+      title: analyzed.title,
+      description: analyzed.description,
+      subtitle: analyzed.subtitle,
+      fileName: studioState.fileName
+    });
 
     let historyTarget = null;
     try {
@@ -499,12 +541,16 @@ generateBtn?.addEventListener('click', async () => {
       showToast('Foto produk dibuat, tetapi riwayat gagal disimpan.', 'warning');
     }
 
-    showToast(
-      historyTarget === 'account'
-        ? 'Foto produk berhasil dibuat dan disimpan ke riwayat akun!'
-        : 'Foto produk berhasil dibuat!',
-      'info'
-    );
+    if (photoGenerationError) {
+      showToast(`Foto AI tidak tersedia; poster dibuat dari model 3D. ${photoGenerationError.message}`, 'warning');
+    } else {
+      showToast(
+        historyTarget === 'account'
+          ? 'Foto produk AI berhasil dibuat dan disimpan ke riwayat akun!'
+          : 'Foto produk AI berhasil dibuat!',
+        'info'
+      );
+    }
   } catch (error) {
     console.error('[Poster Engine] Gagal membuat poster.', error);
     showToast(error?.message || 'Gagal membuat foto produk.', 'error');
@@ -526,6 +572,49 @@ document.getElementById('download-png-btn')?.addEventListener('click', () => {
     console.error('[Poster Engine] Gagal mengunduh poster.', error);
     showToast(error?.message || 'Gagal mengunduh PNG.', 'error');
   }
+});
+
+document.getElementById('copy-listing-btn')?.addEventListener('click', async () => {
+  const title = document.getElementById('listing-product-title')?.value.trim() || '';
+  const price = document.getElementById('listing-price')?.value.trim() || '';
+  const description = document.getElementById('listing-description')?.value.trim() || '';
+  const marketplace = document.getElementById('listing-marketplace')?.value || 'Umum';
+  if (!title || !description) {
+    showToast('Judul dan deskripsi listing perlu diisi terlebih dahulu.', 'warning');
+    return;
+  }
+
+  const listingText = [
+    `Marketplace Tujuan\n${marketplace}`,
+    `Judul Produk\n${title}`,
+    `Harga Jual\n${price ? `Rp${Number(price).toLocaleString('id-ID')}` : '[Isi harga jual]'}`,
+    `Deskripsi Produk\n${description}`
+  ].join('\n\n');
+
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(listingText);
+    } else {
+      const field = document.createElement('textarea');
+      field.value = listingText;
+      field.style.position = 'fixed';
+      field.style.opacity = '0';
+      document.body.appendChild(field);
+      field.select();
+      const copied = document.execCommand('copy');
+      field.remove();
+      if (!copied) throw new Error('Browser tidak mengizinkan penyalinan teks.');
+    }
+    showToast('Materi listing berhasil disalin. Isi harga sebelum dipasang.', 'info');
+  } catch (error) {
+    console.error('[Marketplace] Gagal menyalin materi listing.', error);
+    showToast(error?.message || 'Gagal menyalin materi listing.', 'error');
+  }
+});
+
+document.getElementById('listing-marketplace')?.addEventListener('change', (event) => {
+  const button = document.getElementById('copy-listing-btn');
+  if (button) button.textContent = `Salin Materi untuk ${event.target.value}`;
 });
 
 const previewModal = document.getElementById('preview-modal');
@@ -901,4 +990,6 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     setAutoRotate(!autoRotateEnabled);
   }
+
+  
 });

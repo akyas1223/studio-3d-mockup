@@ -960,6 +960,17 @@ body {
   box-shadow: var(--glass-shadow);
 }
 
+#preview-modal .modal-glass-card {
+  max-width: 860px;
+}
+
+.modal-body {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-items: start;
+  gap: 20px;
+}
+
 .modal-header,
 .modal-footer {
   display: flex;
@@ -990,6 +1001,51 @@ body {
   object-fit: contain;
   border-radius: 16px;
   display: none;
+}
+
+.marketplace-listing {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.listing-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.listing-heading h4 {
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.listing-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.listing-note {
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+@media (max-width: 680px) {
+  .modal-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .preview-image-wrapper img {
+    max-height: 42dvh;
+  }
 }
 
 /* === MODAL RIWAYAT PROJEK LIQUID GLASS === */
