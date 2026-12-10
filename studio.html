@@ -19,12 +19,6 @@
   </script>
 </head>
 <body>
-  <div class="bg-orbs" aria-hidden="true">
-    <span class="orb orb-1"></span>
-    <span class="orb orb-2"></span>
-    <span class="orb orb-3"></span>
-  </div>
-
   <div id="toast-container" class="toast-container"></div>
 
   <!-- Topbar -->
@@ -35,6 +29,7 @@
           <path d="m15 18-6-6 6-6"></path>
         </svg>
       </a>
+      <img class="studio-logo" src="assets/logo-3d-ai-studio.png" alt="">
       <h1 class="studio-title">3D Product Studio</h1>
     </div>
     <div class="topbar-right">
@@ -80,8 +75,8 @@
       <!-- Empty State -->
       <div id="canvas-empty-state" class="canvas-empty-state">
         <div class="empty-glass-card">
-          <h3>Pratinjau Model 3D</h3>
-          <p>Unggah file <strong>.STL</strong>, seret ke kanvas, atau muat sampel bawaan.</p>
+          <h3>Belum ada model</h3>
+          <p>Seret file <strong>.STL</strong> ke sini, atau unggah dari panel kanan.</p>
         </div>
       </div>
 
@@ -89,46 +84,36 @@
       <div id="studio-loading-overlay" class="loading-overlay hidden">
         <div class="loading-glass-card">
           <div class="spinner"></div>
-          <p id="loading-status-text">Memproses rendering 3D...</p>
+          <p id="loading-status-text">Memproses...</p>
         </div>
       </div>
 
       <div class="canvas-hint">
-        Geser untuk memutar • Scroll untuk zoom
+        Putar: geser &middot; Zoom: scroll
       </div>
     </main>
 
     <!-- Kolom Kanan: Panel Kontrol -->
     <aside class="control-panel">
       <nav class="panel-tabs" id="panel-tabs" role="tablist">
-        <button type="button" class="tab-btn active" data-tab="tab-model" role="tab" aria-selected="true">1. Model</button>
-        <button type="button" class="tab-btn" data-tab="tab-studio" role="tab" aria-selected="false">2. Studio</button>
-        <button type="button" class="tab-btn" data-tab="tab-catalog" role="tab" aria-selected="false">3. Katalog AI</button>
+        <button type="button" class="tab-btn active" data-tab="tab-model" role="tab" aria-selected="true">Model</button>
+        <button type="button" class="tab-btn" data-tab="tab-studio" role="tab" aria-selected="false">Studio</button>
+        <button type="button" class="tab-btn" data-tab="tab-catalog" role="tab" aria-selected="false">Katalog</button>
       </nav>
 
       <!-- TAB 1: Model & Material -->
       <div class="tab-content active" id="tab-model">
         <section class="control-group">
-          <label class="group-title">Model 3D (.STL)</label>
+          <h2 class="group-title">Model 3D</h2>
           <label for="stl-upload" class="upload-btn">
             <span>Unggah File .STL</span>
             <input type="file" id="stl-upload" accept=".stl" hidden>
           </label>
-          <select id="sample-model" class="select-input" aria-label="Pilih model sampel">
-            <option value="">Pilih sampel model...</option>
-            <option value="assets/sample-cube.stl" data-model-name="sample-cube.stl">Sample Cube</option>
-            <option value="assets/keychain-tag.stl" data-model-name="keychain-tag.stl">Gantungan Kunci</option>
-            <option value="assets/mini-vase.stl" data-model-name="mini-vase.stl">Vas Mini</option>
-            <option value="assets/phone-stand.stl" data-model-name="phone-stand.stl">Dudukan HP</option>
-          </select>
-          <button type="button" id="load-sample-btn" class="btn-outline-sm w-full">
-            Muat Model Bawaan
-          </button>
           <small id="file-name" class="file-status">Belum ada model</small>
         </section>
 
         <section class="control-group">
-          <label class="group-title">Warna & Bahan</label>
+          <h2 class="group-title">Warna &amp; Bahan</h2>
           <div class="color-options" id="color-options">
             <button type="button" class="color-btn active" data-color="#f8fafc" style="background:#f8fafc;" title="Putih"></button>
             <button type="button" class="color-btn" data-color="#1e293b" style="background:#1e293b;" title="Hitam"></button>
@@ -152,16 +137,16 @@
       <!-- TAB 2: Pencahayaan & Kamera -->
       <div class="tab-content" id="tab-studio">
         <section class="control-group">
-          <label class="group-title">Pencahayaan</label>
+          <h2 class="group-title">Pencahayaan</h2>
           <select id="lighting-select" class="select-input">
             <option value="studio">Putih Studio</option>
-            <option value="warm">Hangat (Soft Warm)</option>
+            <option value="warm">Hangat</option>
             <option value="dramatic">Kontras Dramatis</option>
           </select>
         </section>
 
         <section class="control-group">
-          <label class="group-title">Sudut Kamera</label>
+          <h2 class="group-title">Sudut Kamera</h2>
           <div class="btn-grid-3" id="angle-options">
             <button type="button" class="option-btn active" data-angle="isometric">Serong</button>
             <button type="button" class="option-btn" data-angle="front">Depan</button>
@@ -170,21 +155,35 @@
         </section>
       </div>
 
-      <!-- TAB 3: Katalog AI (Hanya 1 Kotak Prompt) -->
+      <!-- TAB 3: Katalog -->
       <div class="tab-content" id="tab-catalog">
         <section class="control-group">
-          <label class="group-title" for="ai-prompt">Prompt Foto Produk AI</label>
-          <textarea id="ai-prompt" class="textarea-input prompt-hero-input" rows="4" placeholder="Deskripsikan suasana atau latar foto produk yang Anda inginkan..."></textarea>
+          <label class="group-title" for="ai-prompt">Prompt latar foto</label>
+          <textarea id="ai-prompt" class="textarea-input prompt-hero-input" rows="4" placeholder="Deskripsikan latar dan suasana foto" maxlength="1000"></textarea>
+        </section>
+        <section class="control-group">
+          <h2 class="group-title">Mode</h2>
+          <div class="btn-grid-3" id="photo-mode-options">
+            <button type="button" class="option-btn active" data-mode="ai">Foto AI</button>
+            <button type="button" class="option-btn" data-mode="asli">Bentuk asli</button>
+          </div>
+        </section>
+        <section class="control-group">
+          <h2 class="group-title">Rasio</h2>
+          <div class="btn-grid-3" id="ratio-options">
+            <button type="button" class="option-btn active" data-ratio="1:1">1:1</button>
+            <button type="button" class="option-btn" data-ratio="9:16">9:16</button>
+          </div>
         </section>
       </div>
 
       <!-- Tombol Ekspor -->
       <div class="panel-footer">
         <button type="button" id="save-project-btn" class="btn-outline-sm w-full save-project-btn">
-          Simpan Projek
+          Simpan projek
         </button>
         <button type="button" id="generate-btn" class="primary-btn">
-          Generate Foto Produk (.PNG)
+          Buat foto produk
         </button>
       </div>
     </aside>
@@ -216,7 +215,7 @@
   <div id="history-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="history-modal-title">
     <div class="modal-glass-card history-modal-card">
       <div class="modal-header">
-        <h3 id="history-modal-title">Riwayat Projek Saya</h3>
+        <h3 id="history-modal-title">Riwayat Projek</h3>
         <button type="button" id="close-history-btn" class="btn-outline-sm">Tutup</button>
       </div>
       <div id="history-list" class="history-list"></div>
@@ -231,12 +230,12 @@
         <button type="button" id="close-gemini-key-btn" class="auth-close-btn">Tutup</button>
       </div>
       <p class="key-modal-desc">
-        Masukkan API Key dari <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> agar AI dapat menggabungkan model 3D Anda langsung dengan foto produk. Key hanya disimpan di browser Anda.
+        Ambil key di <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>. Key hanya disimpan di browser ini.
       </p>
       <form id="gemini-key-form" class="auth-form">
         <div class="auth-field">
           <label for="gemini-key-input">Gemini API Key</label>
-          <input type="password" id="gemini-key-input" placeholder="Masukkan Gemini API Key Anda..." autocomplete="off" required>
+          <input type="password" id="gemini-key-input" placeholder="Tempel API key" autocomplete="off" required>
         </div>
         <div class="key-modal-actions">
           <button type="button" id="clear-gemini-key-btn" class="btn-outline-sm">Hapus Key</button>
@@ -246,11 +245,11 @@
     </div>
   </div>
 
-  <!-- Modal Autentikasi Liquid Glass -->
+  <!-- Modal Autentikasi -->
   <div id="auth-modal" class="auth-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
     <div class="auth-modal-card">
       <div class="auth-modal-header">
-        <h3 id="auth-modal-title">Akun Studio 3D</h3>
+        <h3 id="auth-modal-title">Akun</h3>
         <button type="button" id="auth-close-btn" class="auth-close-btn">Tutup</button>
       </div>
 
@@ -268,7 +267,7 @@
         </div>
         <div class="auth-field">
           <label for="login-password">Kata Sandi</label>
-          <input type="password" id="login-password" autocomplete="current-password" placeholder="Masukkan kata sandi" required>
+          <input type="password" id="login-password" autocomplete="current-password" placeholder="Kata sandi" required>
         </div>
         <button type="submit" class="auth-submit-btn">Masuk ke Studio</button>
       </form>
@@ -276,7 +275,7 @@
       <form id="auth-register-form" class="auth-form hidden" novalidate>
         <div class="auth-field">
           <label for="reg-name">Nama Lengkap</label>
-          <input type="text" id="reg-name" autocomplete="name" placeholder="Nama lengkap Anda" required>
+          <input type="text" id="reg-name" autocomplete="name" placeholder="Nama lengkap" required>
         </div>
         <div class="auth-field">
           <label for="reg-email">Email</label>

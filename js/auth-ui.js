@@ -77,6 +77,19 @@ function notify(message, type = 'info') {
   }
 }
 
+// Sesi server (api/auth.php) dibutuhkan fitur foto AI. Diam saja bila PHP tidak aktif.
+async function syncServerSession(fields) {
+  try {
+    const response = await fetch('api/auth.php', {
+      method: 'POST', headers: { 'X-Studio': '1' }, body: new URLSearchParams(fields)
+    });
+    const result = await response.json();
+    if (!result.ok) notify(result.error, 'warning');
+  } catch {
+    console.warn('[Auth] Server PHP tidak tersedia.');
+  }
+}
+
 export function initAuthUI(options = {}) {
   onNotify = options.onNotify || null;
   onAuthChanged = options.onAuthChange || null;
@@ -115,6 +128,7 @@ export function initAuthUI(options = {}) {
       return;
     }
 
+    syncServerSession({ action: 'login', email, password });
     loginForm.reset();
     closeAuthModal();
     renderAuthNavbar();
@@ -135,6 +149,7 @@ export function initAuthUI(options = {}) {
       return;
     }
 
+    syncServerSession({ action: 'login', email, password });
     registerForm.reset();
     closeAuthModal();
     renderAuthNavbar();
@@ -145,6 +160,7 @@ export function initAuthUI(options = {}) {
 
   logoutBtn?.addEventListener('click', () => {
     logoutUser();
+    syncServerSession({ action: 'logout' });
     renderAuthNavbar();
     notify('Anda telah keluar dari akun.', 'info');
     if (typeof onAuthChanged === 'function') onAuthChanged(null);

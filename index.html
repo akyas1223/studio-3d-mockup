@@ -11,25 +11,25 @@
   </script>
   <link rel="stylesheet" href="css/theme.css">
   <link rel="stylesheet" href="css/landing.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
 </head>
 <body>
-  <div class="bg-orbs" aria-hidden="true">
-    <span class="orb orb-1"></span>
-    <span class="orb orb-2"></span>
-    <span class="orb orb-3"></span>
-  </div>
-
   <nav class="navbar" aria-label="Navigasi utama">
     <div class="nav-brand">
-      <span class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><path d="M12 2.5l8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5z"/><path d="M12 12l8.5-4.75M12 12v9.5M12 12L3.5 7.25"/></svg>
-      </span>
+      <img class="brand-logo" src="assets/logo-3d-ai-studio.png" alt="">
       <span>3D Product Studio</span>
     </div>
     <div class="nav-links" id="nav-links">
       <a href="#cara-kerja" class="nav-anchor">Cara Kerja</a>
       <a href="#fitur" class="nav-anchor">Fitur</a>
-      <a href="studio.html" class="btn-primary">Buka Studio</a>
+      <a href="#contoh-model" class="nav-anchor">Contoh Model</a>
       <div id="auth-nav-slot" class="auth-nav-slot">
         <button id="auth-open-btn" class="btn-outline" type="button">Masuk</button>
         <div id="auth-profile-pill" class="auth-pill hidden">
@@ -38,7 +38,7 @@
           <button id="auth-logout-btn" class="auth-logout-btn" type="button">Keluar</button>
         </div>
       </div>
-      <button id="theme-toggle" class="btn-outline" type="button">Mode Gelap</button>
+      <button id="theme-toggle" class="btn-outline" type="button" aria-label="Beralih tema tampilan">Mode Gelap</button>
       <button id="nav-menu-toggle" class="nav-menu-btn" type="button" aria-label="Buka menu navigasi" aria-expanded="false" aria-controls="mobile-nav-drawer">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
       </button>
@@ -47,109 +47,135 @@
 
   <div id="mobile-nav-drawer" class="mobile-nav-drawer" hidden>
     <a href="#cara-kerja">Cara Kerja</a>
-    <a href="#fitur">Fitur Utama</a>
-    <a href="studio.html" class="drawer-cta">Mulai di Ruang Studio</a>
+    <a href="#fitur">Fitur</a>
+    <a href="#contoh-model">Contoh Model</a>
   </div>
 
   <header class="hero">
     <div class="hero-content">
-      <h1>Ubah File Desain 3D Menjadi <span class="text-gradient">Foto Produk Siap Jual</span></h1>
-      <p>Unggah file STL, atur pencahayaan studio virtual, pilih tema katalog e-commerce, dan unduh poster promosi resolusi tinggi langsung dari browser.</p>
+      <h1>Dari file STL jadi <span class="text-gradient">foto produk siap jual</span>.</h1>
+      <p class="hero-lead">Unggah model, atur warna, bahan, dan cahaya, lalu ekspor gambar PNG untuk katalog Shopee dan Tokopedia. Semua berjalan di browser.</p>
       <div class="hero-actions">
-        <a href="studio.html" class="btn-primary btn-lg">Mulai di Ruang Studio</a>
-        <a href="#cara-kerja" class="btn-outline btn-lg">Pelajari Alur Kerja</a>
+        <a href="studio.html" class="btn-primary btn-lg">Buka Studio</a>
+        <a href="#cara-kerja" class="btn-outline btn-lg">Lihat alur kerja</a>
       </div>
     </div>
 
     <div class="hero-visual" aria-hidden="true">
-      <div class="preview-stage"></div>
-      <div class="preview-shadow"></div>
-      <div class="preview-object">
-        <svg class="preview-cube" viewBox="0 0 240 240" fill="none">
-          <defs>
-            <linearGradient id="cube-top" x1="40" y1="30" x2="200" y2="122" gradientUnits="userSpaceOnUse"><stop stop-color="#d9e9ff"/><stop offset="1" stop-color="#8fbfff"/></linearGradient>
-            <linearGradient id="cube-left" x1="40" y1="76" x2="120" y2="214" gradientUnits="userSpaceOnUse"><stop stop-color="#7db2ff"/><stop offset="1" stop-color="#4a84f0"/></linearGradient>
-            <linearGradient id="cube-right" x1="200" y1="76" x2="120" y2="214" gradientUnits="userSpaceOnUse"><stop stop-color="#3f74e6"/><stop offset="1" stop-color="#2b53bd"/></linearGradient>
-          </defs>
-          <path d="M40 76L120 122V214L40 168Z" fill="url(#cube-left)"/>
-          <path d="M120 122L200 76V168L120 214Z" fill="url(#cube-right)"/>
-          <path d="M120 30L200 76L120 122L40 76Z" fill="url(#cube-top)"/>
-          <path d="M120 30L200 76L120 122L40 76ZM40 76L120 122V214L40 168ZM120 122L200 76V168L120 214Z" stroke="rgba(255,255,255,0.6)" stroke-width="1.5" stroke-linejoin="round"/>
-        </svg>
-      </div>
-      <div class="preview-dock">
-        <span class="pv-line pv-w40"></span>
-        <div class="pv-swatches">
-          <i style="--c:#f8fafc"></i><i style="--c:#1e293b"></i><i class="on" style="--c:#3b82f6"></i><i style="--c:#ef4444"></i><i style="--c:#16a34a"></i>
-        </div>
-        <span class="pv-line pv-w55"></span>
-        <div class="pv-seg"></div>
-        <span class="pv-line pv-w40"></span>
-        <div class="pv-field"></div>
-        <div class="pv-field tall"></div>
-        <div class="pv-btn"></div>
-      </div>
-      <div class="preview-chip">PNG 1080 x 1080</div>
+      <svg class="plate-drawing" viewBox="0 0 320 240" fill="none">
+        <path class="pl-axis" d="M20 120H300M160 14V226"/>
+        <path class="pl-left" d="M90 88L160 128V208L90 168Z"/>
+        <path class="pl-right" d="M160 128L230 88V168L160 208Z"/>
+        <path class="pl-top" d="M160 48L230 88L160 128L90 88Z"/>
+        <path class="pl-edge" d="M160 48L230 88V168L160 208L90 168V88Z"/>
+        <path class="pl-edge" d="M90 88L160 128L230 88M160 128V208"/>
+        <path class="pl-dim" d="M246 88V168M242 88H250M242 168H250"/>
+        <path class="pl-dim" d="M78 176L148 216M74 180L82 172M144 220L152 212"/>
+        <text class="pl-text" x="254" y="132">40 mm</text>
+        <text class="pl-text" x="58" y="208" text-anchor="end">40 mm</text>
+      </svg>
+      <dl class="plate-specs">
+        <div><dt>Format</dt><dd>STL</dd></div>
+        <div><dt>Bahan</dt><dd>Matte</dd></div>
+        <div><dt>Ekspor</dt><dd>PNG 1080 &times; 1080</dd></div>
+      </dl>
     </div>
   </header>
 
+  <section id="contoh-model" class="section section-alt sample-gallery-section">
+    <div class="sample-gallery-heading">
+      <h2 class="section-title">Coba dengan model contoh</h2>
+      <p class="sample-gallery-intro">Pilih satu model. Studio terbuka dengan model itu sudah termuat.</p>
+    </div>
+    <div class="sample-gallery">
+      <a class="sample-card" href="studio.html?sample=sample-cube.stl" aria-label="Coba contoh model Sample Cube">
+        <span class="sample-card-art sample-art-cube" aria-hidden="true">
+          <canvas class="sample-3d-canvas" data-stl="assets/sample-cube.stl" data-color="#7398d6"></canvas>
+        </span>
+        <span class="sample-card-copy"><span class="sample-card-type">Bentuk dasar</span><strong>Sample Cube</strong><small>Kubus polos untuk uji cahaya</small></span>
+        <span class="sample-card-cta" aria-hidden="true">Buka di studio <span>↗</span></span>
+      </a>
+      <a class="sample-card" href="studio.html?sample=keychain-tag.stl" aria-label="Coba contoh model Gantungan Kunci">
+        <span class="sample-card-art sample-art-keychain" aria-hidden="true">
+          <canvas class="sample-3d-canvas" data-stl="assets/keychain-tag.stl" data-color="#d9ad6c"></canvas>
+        </span>
+        <span class="sample-card-copy"><span class="sample-card-type">Personalisasi</span><strong>Gantungan Kunci</strong><small>Tag untuk gantungan kunci</small></span>
+        <span class="sample-card-cta" aria-hidden="true">Buka di studio <span>↗</span></span>
+      </a>
+      <a class="sample-card" href="studio.html?sample=mini-vase.stl" aria-label="Coba contoh model Vas Mini">
+        <span class="sample-card-art sample-art-vase" aria-hidden="true">
+          <canvas class="sample-3d-canvas" data-stl="assets/mini-vase.stl" data-color="#76ae98"></canvas>
+        </span>
+        <span class="sample-card-copy"><span class="sample-card-type">Dekorasi</span><strong>Vas Mini</strong><small>Vas kecil untuk meja atau rak</small></span>
+        <span class="sample-card-cta" aria-hidden="true">Buka di studio <span>↗</span></span>
+      </a>
+      <a class="sample-card" href="studio.html?sample=phone-stand.stl" aria-label="Coba contoh model Dudukan HP">
+        <span class="sample-card-art sample-art-stand" aria-hidden="true">
+          <canvas class="sample-3d-canvas" data-stl="assets/phone-stand.stl" data-color="#cf8791"></canvas>
+        </span>
+        <span class="sample-card-copy"><span class="sample-card-type">Aksesori meja</span><strong>Dudukan HP</strong><small>Penyangga ponsel untuk meja kerja</small></span>
+        <span class="sample-card-cta" aria-hidden="true">Buka di studio <span>↗</span></span>
+      </a>
+    </div>
+  </section>
+
   <section id="cara-kerja" class="section">
-    <h2 class="section-title">Alur Pembuatan Katalog</h2>
+    <h2 class="section-title">Tiga langkah</h2>
     <div class="grid-3">
       <div class="card">
         <div class="step-num">01</div>
-        <h3>Unggah Model 3D</h3>
-        <p>Masukkan file format STL milik Anda atau gunakan galeri sampel model bawaan yang tersedia di studio.</p>
+        <h3>Unggah model</h3>
+        <p>Pilih file .STL dari komputer, atau mulai dari salah satu model contoh.</p>
       </div>
       <div class="card">
         <div class="step-num">02</div>
-        <h3>Atur Studio dan Master</h3>
-        <p>Sesuaikan warna filamen, tekstur permukaan, pencahayaan, sudut kamera, serta tema katalog promosi.</p>
+        <h3>Atur tampilan</h3>
+        <p>Tentukan warna filamen, bahan, cahaya, dan sudut kamera.</p>
       </div>
       <div class="card">
         <div class="step-num">03</div>
-        <h3>Unduh Poster Siap Unggah</h3>
-        <p>Ekspor hasil pemotretan virtual ke format PNG rasio 1:1 atau 9:16 untuk etalase Shopee dan Tokopedia.</p>
+        <h3>Buat foto produk</h3>
+        <p>Tulis prompt latar, lalu unduh hasilnya sebagai PNG untuk etalase.</p>
       </div>
     </div>
   </section>
 
   <section id="fitur" class="section section-alt">
-    <h2 class="section-title">Fitur Utama Studio</h2>
+    <h2 class="section-title">Yang tersedia</h2>
     <div class="grid-3">
       <div class="card">
         <div class="card-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
         </div>
-        <h3>Pencahayaan Studio Realistis</h3>
-        <p>Simulasi pencahayaan studio virtual yang menonjolkan detail permukaan cetakan 3D secara profesional.</p>
+        <h3>Cahaya studio</h3>
+        <p>Tiga preset cahaya yang menonjolkan detail permukaan hasil cetak.</p>
       </div>
       <div class="card">
         <div class="card-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 9h18M9 21V9"/></svg>
         </div>
-        <h3>Master Desain Katalog</h3>
-        <p>Pilihan template tata letak e-commerce yang otomatis menggabungkan objek 3D dengan label harga dan judul.</p>
+        <h3>Latar dari prompt</h3>
+        <p>Objek 3D digabung dengan latar sesuai deskripsi Anda menjadi foto produk.</p>
       </div>
       <div class="card">
         <div class="card-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
         </div>
-        <h3>Ekspor Multi-Ukuran</h3>
-        <p>Mendukung resolusi 1080x1080 piksel untuk unggahan feed katalog dan 1080x1920 piksel untuk kebutuhan story.</p>
+        <h3>Ekspor PNG</h3>
+        <p>Ukuran 1080 &times; 1080 untuk feed dan 1080 &times; 1920 untuk story.</p>
       </div>
     </div>
   </section>
 
   <footer class="footer">
-    <p>3D Product Studio &amp; AI Catalog Maker — Proyek Pengembangan Web E-Commerce</p>
+    <p>3D Product Studio &middot; Pembuat foto produk dari file STL</p>
   </footer>
 
-  <!-- Modal Autentikasi Liquid Glass -->
+  <!-- Modal Autentikasi -->
   <div id="auth-modal" class="auth-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
     <div class="auth-modal-card">
       <div class="auth-modal-header">
-        <h3 id="auth-modal-title">Akun Studio 3D</h3>
+        <h3 id="auth-modal-title">Akun</h3>
         <button type="button" id="auth-close-btn" class="auth-close-btn">Tutup</button>
       </div>
 
@@ -167,7 +193,7 @@
         </div>
         <div class="auth-field">
           <label for="login-password">Kata Sandi</label>
-          <input type="password" id="login-password" autocomplete="current-password" placeholder="Masukkan kata sandi" required>
+          <input type="password" id="login-password" autocomplete="current-password" placeholder="Kata sandi" required>
         </div>
         <button type="submit" class="auth-submit-btn">Masuk ke Studio</button>
       </form>
@@ -175,7 +201,7 @@
       <form id="auth-register-form" class="auth-form hidden" novalidate>
         <div class="auth-field">
           <label for="reg-name">Nama Lengkap</label>
-          <input type="text" id="reg-name" autocomplete="name" placeholder="Nama lengkap Anda" required>
+          <input type="text" id="reg-name" autocomplete="name" placeholder="Nama lengkap" required>
         </div>
         <div class="auth-field">
           <label for="reg-email">Email</label>
@@ -192,5 +218,9 @@
 
   <script src="js/theme.js"></script>
   <script type="module" src="js/auth-ui.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js"></script>
+  <script src="js/landing-motion.js"></script>
 </body>
 </html>
