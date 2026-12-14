@@ -33,10 +33,6 @@
       <h1 class="studio-title">3D Product Studio</h1>
     </div>
     <div class="topbar-right">
-      <button type="button" id="gemini-key-btn" class="btn-outline-sm key-pill-btn" title="Atur Google Gemini API Key">
-        <span id="gemini-key-dot" class="key-dot" aria-hidden="true"></span>
-        API Key
-      </button>
       <button type="button" id="history-btn" class="btn-outline-sm">Riwayat</button>
       <div id="auth-nav-slot" class="auth-nav-slot">
         <button type="button" id="auth-open-btn" class="btn-outline-sm">Masuk</button>
@@ -161,6 +157,7 @@
           <label class="group-title" for="ai-prompt">Prompt latar foto</label>
           <textarea id="ai-prompt" class="textarea-input prompt-hero-input" rows="4" placeholder="Deskripsikan latar dan suasana foto" maxlength="1000"></textarea>
         </section>
+        <div id="ai-memory-slot"></div>
         <section class="control-group">
           <h2 class="group-title">Mode</h2>
           <div class="btn-grid-3" id="photo-mode-options">
@@ -219,29 +216,6 @@
         <button type="button" id="close-history-btn" class="btn-outline-sm">Tutup</button>
       </div>
       <div id="history-list" class="history-list"></div>
-    </div>
-  </div>
-
-  <!-- Modal Pengaturan Google Gemini API Key -->
-  <div id="gemini-key-modal" class="auth-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gemini-key-title">
-    <div class="auth-modal-card">
-      <div class="auth-modal-header">
-        <h3 id="gemini-key-title">Google Gemini API Key</h3>
-        <button type="button" id="close-gemini-key-btn" class="auth-close-btn">Tutup</button>
-      </div>
-      <p class="key-modal-desc">
-        Ambil key di <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>. Key hanya disimpan di browser ini.
-      </p>
-      <form id="gemini-key-form" class="auth-form">
-        <div class="auth-field">
-          <label for="gemini-key-input">Gemini API Key</label>
-          <input type="password" id="gemini-key-input" placeholder="Tempel API key" autocomplete="off" required>
-        </div>
-        <div class="key-modal-actions">
-          <button type="button" id="clear-gemini-key-btn" class="btn-outline-sm">Hapus Key</button>
-          <button type="submit" class="auth-submit-btn">Simpan API Key</button>
-        </div>
-      </form>
     </div>
   </div>
 

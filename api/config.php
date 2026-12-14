@@ -1,5 +1,5 @@
 <?php
-// Fungsi bersama API. Rahasia TIDAK disimpan di sini, melainkan di private/cloudflare.php.
+// Fungsi bersama API. Kredensial layanan disimpan di folder private/.
 declare(strict_types=1);
 define('STUDIO', true);
 define('PRIVATE_DIR', dirname(__DIR__) . '/private');
@@ -53,3 +53,39 @@ function take_quota(array $limits, int $step = 1): ?string {
     });
 }
 function client_ip(): string { return (string) ($_SERVER['REMOTE_ADDR'] ?? '?'); }
+function database(): PDO {
+    static $connection = null;
+    if ($connection instanceof PDO) return $connection;
+
+    $configFile = PRIVATE_DIR . '/database.php';
+    if (!is_file($configFile)) {
+        fail(500, 'Konfigurasi database belum dibuat. Salin private/database.example.php menjadi private/database.php.');
+    }
+
+    $config = require $configFile;
+    if (!is_array($config)) fail(500, 'Format konfigurasi database tidak valid.');
+    foreach (['host', 'port', 'database', 'username', 'password'] as $key) {
+        if (!array_key_exists($key, $config)) fail(500, "Konfigurasi database tidak memiliki nilai $key.");
+    }
+
+    $dsn = sprintf(
+        'mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4',
+        $config['host'],
+        (int) $config['port'],
+        $config['database']
+    );
+
+    try {
+        $connection = new PDO($dsn, $config['username'], $config['password'], [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES => false,
+        ]);
+        $connection->exec("SET time_zone = '+00:00'");
+    } catch (PDOException $error) {
+        error_log('Koneksi MySQL gagal: ' . $error->getMessage());
+        fail(500, 'Tidak dapat terhubung ke MySQL. Periksa server dan konfigurasi database.');
+    }
+
+    return $connection;
+}

@@ -109,23 +109,6 @@ body {
   white-space: nowrap;
 }
 
-.key-pill-btn {
-  gap: 7px;
-}
-
-.key-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #f59e0b;
-  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.22);
-}
-
-.key-dot.ready {
-  background: #22c55e;
-  box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.22);
-}
-
 .w-full {
   width: 100%;
 }
@@ -693,35 +676,7 @@ body {
   padding: 12px 18px;
 }
 
-/* === MODAL KEY / PRATINJAU / RIWAYAT === */
-.key-modal-desc {
-  color: var(--text-secondary);
-  font-size: 12.5px;
-  line-height: 1.55;
-}
-
-.key-modal-desc a {
-  color: var(--accent-text);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.key-modal-desc a:hover {
-  text-decoration: underline;
-}
-
-.key-modal-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 4px;
-}
-
-.key-modal-actions .auth-submit-btn {
-  flex: 1;
-  margin-top: 0;
-}
-
+/* === MODAL PRATINJAU / RIWAYAT === */
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -1246,3 +1201,23 @@ body {
   visibility: hidden !important;
   pointer-events: none !important;
 }
+
+/* AI Memory (liquid glass ringkas) */
+.aim-row { display: flex; gap: 10px; align-items: center; }
+.aim-row .select-input { flex: 1; min-width: 0; }
+.aim-thumb { flex: none; width: 46px; height: 46px; object-fit: cover; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.7); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15); }
+.aim-preview { width: 96px; height: 96px; margin-top: 8px; }
+.aim-actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin-top: 10px; }
+.aim-btn { padding: 10px 14px; text-align: center; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 600; color: inherit; cursor: pointer; background: rgba(255, 255, 255, 0.5); border: 1px solid rgba(255, 255, 255, 0.7); backdrop-filter: blur(14px) saturate(180%); -webkit-backdrop-filter: blur(14px) saturate(180%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8); transition: transform 0.15s ease; }
+.aim-btn:active { transform: scale(0.96); }
+.aim-btn:disabled { opacity: 0.4; cursor: default; }
+.aim-danger { color: #d93025; }
+.aim-primary { background: rgba(10, 132, 255, 0.9); color: #fff; border-color: transparent; }
+.aim-modal { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, 0.3); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.aim-modal[hidden] { display: none; }
+.aim-card { width: min(420px, 100%); display: grid; gap: 8px; padding: 20px; border-radius: 24px; background: rgba(255, 255, 255, 0.62); border: 1px solid rgba(255, 255, 255, 0.75); backdrop-filter: blur(28px) saturate(190%); -webkit-backdrop-filter: blur(28px) saturate(190%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 20px 60px rgba(0, 0, 0, 0.25); }
+.aim-card h3 { margin: 0 0 4px; font-size: 17px; }
+.aim-label { font-size: 12px; font-weight: 600; opacity: 0.7; }
+.aim-error { min-height: 1em; margin: 0; font-size: 12.5px; color: #d93025; }
+[data-theme="dark"] .aim-card { background: rgba(38, 38, 42, 0.62); border-color: rgba(255, 255, 255, 0.14); }
+[data-theme="dark"] .aim-btn { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.16); box-shadow: none; }

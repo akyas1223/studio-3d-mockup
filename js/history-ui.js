@@ -83,7 +83,7 @@ function createHistoryCard(project, source) {
   return card;
 }
 
-function renderHistory() {
+async function renderHistory() {
   const list = document.getElementById('history-list');
   if (!list) return;
 
@@ -91,7 +91,14 @@ function renderHistory() {
   list.replaceChildren();
 
   const user = getCurrentUser();
-  const accountProjects = user ? getUserProjects(user.userId) : [];
+  let accountProjects = [];
+  try {
+    accountProjects = user ? await getUserProjects(user.userId) : [];
+  } catch (error) {
+    console.error('[History] Gagal memuat projek dari MySQL:', error);
+    list.appendChild(createElement('p', 'history-empty', `Riwayat akun gagal dimuat: ${error.message}`));
+    return;
+  }
   const deviceProjects = getDeviceHistory(user?.userId || null);
   const sections = [
     { title: user ? 'Riwayat akun' : 'Riwayat perangkat', source: user ? 'account' : 'device', items: user ? accountProjects : deviceProjects }
@@ -122,7 +129,7 @@ function renderHistory() {
   }
 }
 
-function handleHistoryAction(event) {
+async function handleHistoryAction(event) {
   const button = event.target.closest('button[data-action][data-entry-key]');
   if (!button) return;
 
@@ -138,11 +145,11 @@ function handleHistoryAction(event) {
     if (button.dataset.action === 'delete') {
       if (button.dataset.entryKey.startsWith('account:')) {
         const user = getCurrentUser();
-        if (user) deleteUserProject(user.userId, project.id);
+        if (user) await deleteUserProject(user.userId, project.id);
       } else {
         hideDeviceHistoryItem(project.catalogId || project.id);
       }
-      renderHistory();
+      await renderHistory();
       onNotify?.('Projek dihapus dari riwayat.', 'info');
     }
   } catch (error) {
