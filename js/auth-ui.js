@@ -4,7 +4,13 @@
  * Dipakai bersama oleh index.html dan studio.html.
  */
 
-import { getCurrentUser, loginUser, logoutUser, registerUser } from './auth-storage.js';
+import {
+  getCurrentUser,
+  loginUser,
+  logoutUser,
+  registerUser,
+  restoreCurrentUser
+} from './auth-storage.js';
 
 let initialized = false;
 let onNotify = null;
@@ -77,19 +83,6 @@ function notify(message, type = 'info') {
   }
 }
 
-// Sesi server (api/auth.php) dibutuhkan fitur foto AI. Diam saja bila PHP tidak aktif.
-async function syncServerSession(fields) {
-  try {
-    const response = await fetch('api/auth.php', {
-      method: 'POST', headers: { 'X-Studio': '1' }, body: new URLSearchParams(fields)
-    });
-    const result = await response.json();
-    if (!result.ok) notify(result.error, 'warning');
-  } catch {
-    console.warn('[Auth] Server PHP tidak tersedia.');
-  }
-}
-
 export function initAuthUI(options = {}) {
   onNotify = options.onNotify || null;
   onAuthChanged = options.onAuthChange || null;
@@ -98,6 +91,16 @@ export function initAuthUI(options = {}) {
 
   if (initialized) return;
   initialized = true;
+  restoreCurrentUser()
+    .then((user) => {
+      renderAuthNavbar();
+      if (typeof onAuthChanged === 'function') onAuthChanged(user);
+      window.dispatchEvent(new CustomEvent('studio-auth-change', { detail: { user } }));
+    })
+    .catch((error) => {
+      console.error('[Auth] Gagal memuat sesi dari server:', error);
+      notify(error.message, 'error');
+    });
 
   const modal = document.getElementById('auth-modal');
   const openBtn = document.getElementById('auth-open-btn');
@@ -117,54 +120,72 @@ export function initAuthUI(options = {}) {
     btn.addEventListener('click', () => switchAuthTab(btn.dataset.authTab));
   });
 
-  loginForm?.addEventListener('submit', (e) => {
+  loginForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const email = document.getElementById('login-email')?.value || '';
     const password = document.getElementById('login-password')?.value || '';
-    const result = loginUser({ email, password });
+    const submitButton = loginForm.querySelector('[type="submit"]');
+    if (submitButton) submitButton.disabled = true;
+    try {
+      const result = await loginUser({ email, password });
+      if (!result.ok) {
+        setAuthError(result.error);
+        return;
+      }
 
-    if (!result.ok) {
-      setAuthError(result.error);
-      return;
+      loginForm.reset();
+      closeAuthModal();
+      renderAuthNavbar();
+      notify(`Selamat datang kembali, ${result.user.name}!`, 'info');
+      if (typeof onAuthChanged === 'function') onAuthChanged(result.user);
+      window.dispatchEvent(new CustomEvent('studio-auth-change', { detail: { user: result.user } }));
+    } catch (error) {
+      setAuthError(error.message);
+    } finally {
+      if (submitButton) submitButton.disabled = false;
     }
-
-    syncServerSession({ action: 'login', email, password });
-    loginForm.reset();
-    closeAuthModal();
-    renderAuthNavbar();
-    notify(`Selamat datang kembali, ${result.user.name}!`, 'info');
-    if (typeof onAuthChanged === 'function') onAuthChanged(result.user);
-    window.dispatchEvent(new CustomEvent('studio-auth-change', { detail: { user: result.user } }));
   });
 
-  registerForm?.addEventListener('submit', (e) => {
+  registerForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const name = document.getElementById('reg-name')?.value || '';
     const email = document.getElementById('reg-email')?.value || '';
     const password = document.getElementById('reg-password')?.value || '';
-    const result = registerUser({ name, email, password });
+    const submitButton = registerForm.querySelector('[type="submit"]');
+    if (submitButton) submitButton.disabled = true;
+    try {
+      const result = await registerUser({ name, email, password });
+      if (!result.ok) {
+        setAuthError(result.error);
+        return;
+      }
 
-    if (!result.ok) {
-      setAuthError(result.error);
-      return;
+      registerForm.reset();
+      closeAuthModal();
+      renderAuthNavbar();
+      notify(`Akun ${result.user.name} berhasil dibuat!`, 'info');
+      if (typeof onAuthChanged === 'function') onAuthChanged(result.user);
+      window.dispatchEvent(new CustomEvent('studio-auth-change', { detail: { user: result.user } }));
+    } catch (error) {
+      setAuthError(error.message);
+    } finally {
+      if (submitButton) submitButton.disabled = false;
     }
-
-    syncServerSession({ action: 'login', email, password });
-    registerForm.reset();
-    closeAuthModal();
-    renderAuthNavbar();
-    notify(`Akun ${result.user.name} berhasil dibuat!`, 'info');
-    if (typeof onAuthChanged === 'function') onAuthChanged(result.user);
-    window.dispatchEvent(new CustomEvent('studio-auth-change', { detail: { user: result.user } }));
   });
 
-  logoutBtn?.addEventListener('click', () => {
-    logoutUser();
-    syncServerSession({ action: 'logout' });
-    renderAuthNavbar();
-    notify('Anda telah keluar dari akun.', 'info');
-    if (typeof onAuthChanged === 'function') onAuthChanged(null);
-    window.dispatchEvent(new CustomEvent('studio-auth-change', { detail: { user: null } }));
+  logoutBtn?.addEventListener('click', async () => {
+    logoutBtn.disabled = true;
+    try {
+      await logoutUser();
+      renderAuthNavbar();
+      notify('Anda telah keluar dari akun.', 'info');
+      if (typeof onAuthChanged === 'function') onAuthChanged(null);
+      window.dispatchEvent(new CustomEvent('studio-auth-change', { detail: { user: null } }));
+    } catch (error) {
+      notify(error.message, 'error');
+    } finally {
+      logoutBtn.disabled = false;
+    }
   });
 }
 

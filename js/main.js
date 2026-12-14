@@ -1,25 +1,21 @@
 import * as THREE from 'three';
 import { ThreeStudio } from './three-studio.js';
 import { createProductPhoto } from './ai-photo.js';
-import { logoutUser } from './auth-storage.js';
 import {
   attachCatalogExtras,
   compressThumbnail,
   findNewDeviceEntryId,
   getCurrentUser,
   getDeviceCatalogIds,
+  restoreCurrentUser,
   saveUserProject
 } from './auth-storage.js';
-import { initAuthUI, openAuthModal, renderAuthNavbar } from './auth-ui.js';
+import { initAuthUI, openAuthModal } from './auth-ui.js';
 import { closeHistoryModal, initHistoryUI } from './history-ui.js';
 import {
-  analyzePromptWithGemini,
-  clearGeminiApiKey,
   generateProductCopywriting,
   generateSceneSuggestion,
-  getGeminiApiKey,
-  saveCatalogHistory,
-  setGeminiApiKey
+  saveCatalogHistory
 } from './database.js';
 
 window.__studioMainHandlesAI = true;
@@ -446,8 +442,6 @@ modeButtons.forEach((btn) => {
 });
 
 function requireLogin(message) {
-  logoutUser();
-  renderAuthNavbar();
   openAuthModal('login');
   showToast(message, 'warning');
 }
@@ -457,7 +451,14 @@ generateBtn?.addEventListener('click', async () => {
     showToast('Muat model 3D terlebih dahulu.', 'warning');
     return;
   }
-  if (!getCurrentUser()) {
+  let user;
+  try {
+    user = await restoreCurrentUser();
+  } catch (error) {
+    showToast(error.message, 'error');
+    return;
+  }
+  if (!user) {
     requireLogin('Silakan masuk terlebih dahulu untuk membuat foto AI.');
     return;
   }
@@ -646,10 +647,16 @@ async function syncProjectHistory({ origin, config, thumbnailSource, thumbnailFi
   const thumbnail = thumbnailSource
     ? await compressThumbnail(thumbnailSource, { fit: thumbnailFit })
     : null;
+  try {
+    await restoreCurrentUser();
+  } catch (error) {
+    if (getCurrentUser()) throw error;
+    console.warn('[History] Sesi server tidak tersedia; menyimpan riwayat di perangkat.', error);
+  }
   const user = getCurrentUser();
 
   if (user) {
-    saveUserProject(user.userId, { ...config, origin, catalogId: catalogEntryId, thumbnail });
+    await saveUserProject(user.userId, { ...config, origin, catalogId: catalogEntryId, thumbnail });
     notifyHistoryChanged();
     return 'account';
   }
@@ -809,61 +816,7 @@ saveProjectBtn?.addEventListener('click', async () => {
 });
 
 // ==========================================================================
-// 11. Pengaturan Google Gemini API Key
-// ==========================================================================
-const geminiKeyModal = document.getElementById('gemini-key-modal');
-const geminiKeyBtn = document.getElementById('gemini-key-btn');
-const closeGeminiKeyBtn = document.getElementById('close-gemini-key-btn');
-const geminiKeyForm = document.getElementById('gemini-key-form');
-const geminiKeyInput = document.getElementById('gemini-key-input');
-const clearGeminiKeyBtn = document.getElementById('clear-gemini-key-btn');
-const geminiKeyDot = document.getElementById('gemini-key-dot');
-
-function updateGeminiKeyIndicator() {
-  const hasKey = Boolean(getGeminiApiKey());
-  geminiKeyDot?.classList.toggle('ready', hasKey);
-}
-
-function openGeminiKeyModal() {
-  if (!geminiKeyModal) return;
-  if (geminiKeyInput) geminiKeyInput.value = getGeminiApiKey();
-  geminiKeyModal.classList.remove('hidden');
-  setTimeout(() => geminiKeyInput?.focus(), 40);
-}
-
-function closeGeminiKeyModal() {
-  geminiKeyModal?.classList.add('hidden');
-}
-
-updateGeminiKeyIndicator();
-geminiKeyBtn?.addEventListener('click', openGeminiKeyModal);
-closeGeminiKeyBtn?.addEventListener('click', closeGeminiKeyModal);
-geminiKeyModal?.addEventListener('click', (e) => {
-  if (e.target === geminiKeyModal) closeGeminiKeyModal();
-});
-
-geminiKeyForm?.addEventListener('submit', (e) => {
-  e.preventDefault();
-  const key = geminiKeyInput?.value.trim() || '';
-  if (!key) {
-    showToast('Masukkan Gemini API Key yang valid.', 'warning');
-    return;
-  }
-  setGeminiApiKey(key);
-  updateGeminiKeyIndicator();
-  closeGeminiKeyModal();
-  showToast('Gemini API Key berhasil disimpan!', 'info');
-});
-
-clearGeminiKeyBtn?.addEventListener('click', () => {
-  clearGeminiApiKey();
-  if (geminiKeyInput) geminiKeyInput.value = '';
-  updateGeminiKeyIndicator();
-  showToast('Gemini API Key dihapus.', 'info');
-});
-
-// ==========================================================================
-// 12. Pintasan Keyboard (Keyboard Shortcuts)
+// 11. Pintasan Keyboard (Keyboard Shortcuts)
 // ==========================================================================
 document.addEventListener('keydown', (e) => {
   const active = document.activeElement;

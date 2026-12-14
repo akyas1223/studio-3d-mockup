@@ -4,26 +4,13 @@
 
 const DB_KEYS = {
   THEME: 'studio-theme', // Sinkron dengan js/theme.js
-  HISTORY: 'studio3d_catalog_history_v1',
-  GEMINI_KEY: 'studio_gemini_api_key_v1'
+  HISTORY: 'studio3d_catalog_history_v1'
 };
 
-export function getGeminiApiKey() {
-  try {
-    return (localStorage.getItem(DB_KEYS.GEMINI_KEY) || '').trim();
-  } catch {
-    return '';
-  }
-}
-
-export function setGeminiApiKey(key) {
-  const clean = String(key || '').trim();
-  if (clean) localStorage.setItem(DB_KEYS.GEMINI_KEY, clean);
-  else localStorage.removeItem(DB_KEYS.GEMINI_KEY);
-}
-
-export function clearGeminiApiKey() {
-  localStorage.removeItem(DB_KEYS.GEMINI_KEY);
+try {
+  localStorage.removeItem('studio_gemini_api_key_v1');
+} catch (err) {
+  console.warn('Gagal menghapus Gemini API Key lama dari localStorage:', err);
 }
 
 const MAX_STL_SIZE_MB = 50; // Batas aman ukuran file .stl di browser
@@ -200,162 +187,7 @@ GAYA: <pilih tepat satu kata: playful atau clean>`;
 }
 
 // ---------------------------------------------------------
-// 4. ANALISIS PROMPT GRATIS DENGAN GEMINI 2.5 FLASH (Free Tier)
-// ---------------------------------------------------------
-export function inferCatalogFromPrompt(prompt = '', fileName = '') {
-  const text = `${prompt} ${fileName}`.toLowerCase();
-  const cleanTitle = formatModelLabel(fileName) || 'Produk 3D';
-
-  let sceneType = 'minimal-pastel';
-  if (/\b(kayu|wood|hangat|warm|coklat|sore|cozy|meja makan)\b/.test(text)) {
-    sceneType = 'warm-wood';
-  } else if (/\b(natal|christmas|kado|gift|bokeh|lampu|festive|meriah|hadiah)\b/.test(text)) {
-    sceneType = 'festive-bokeh';
-  } else if (/\b(kerja|desk|setup|keyboard|tech|gaming|modern|kantor)\b/.test(text)) {
-    sceneType = 'modern-desk';
-  } else if (/\b(gelap|dark|dramatis|dramatic|hitam|neon|mewah|luxury)\b/.test(text)) {
-    sceneType = 'studio-dark';
-  }
-
-  const style = /\b(minimal|clean|modern|elegan|profesional|desk|meja kerja)\b/.test(text)
-    ? 'clean'
-    : 'playful';
-
-  return {
-    title: cleanTitle,
-    subtitle: 'Cetak 3D Presisi • Siap Pajang & Hadiah',
-    sceneType,
-    style
-  };
-}
-
-export async function analyzePromptWithGemini({ apiKey, prompt = '', fileName = '' }) {
-  const fallback = inferCatalogFromPrompt(prompt, fileName);
-  const cleanKey = String(apiKey || '').trim();
-  if (!cleanKey) return fallback;
-
-  const instruction = [
-    `Nama file model 3D: "${formatModelLabel(fileName)}"`,
-    `Prompt pengguna: "${(prompt || '').trim() || 'Foto produk studio elegan'}"`,
-    '',
-    'Tugas: Buat metadata poster katalog produk e-commerce dalam Bahasa Indonesia.',
-    'Pilih sceneType yang paling cocok dari daftar persis ini:',
-    '- "warm-wood" (meja kayu hangat & cahaya lembut)',
-    '- "festive-bokeh" (suasana kado/hangat dengan lampu bokeh)',
-    '- "minimal-pastel" (studio minimalis cerah & bersih)',
-    '- "modern-desk" (meja kerja modern & rapi)',
-    '- "studio-dark" (studio gelap elegan & dramatis)',
-    '',
-    'Balas HANYA JSON valid dengan format:',
-    '{"title":"maksimal 4 kata","subtitle":"1 kalimat singkat maksimal 8 kata","sceneType":"...","style":"playful atau clean"}'
-  ].join('\n');
-
-  try {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(cleanKey)}`;
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: instruction }] }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          temperature: 0.5
-        }
-      })
-    });
-
-    if (!res.ok) return fallback;
-    const data = await res.json();
-    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    const parsed = JSON.parse(rawText);
-
-    const allowedScenes = ['warm-wood', 'festive-bokeh', 'minimal-pastel', 'modern-desk', 'studio-dark'];
-    return {
-      title: String(parsed.title || fallback.title).trim().slice(0, 48),
-      subtitle: String(parsed.subtitle || fallback.subtitle).trim().slice(0, 80),
-      sceneType: allowedScenes.includes(parsed.sceneType) ? parsed.sceneType : fallback.sceneType,
-      style: parsed.style === 'clean' ? 'clean' : 'playful'
-    };
-  } catch (err) {
-    console.warn('[Gemini Text] Menggunakan fallback lokal:', err.message);
-    return fallback;
-  }
-}
-
-export async function generateProductPhotoWithGemini({
-  apiKey,
-  snapshotDataUrl,
-  prompt = '',
-  ratio = '1:1',
-  fileName = ''
-}) {
-  const cleanKey = String(apiKey || '').trim();
-  if (!cleanKey) throw new Error('Gemini API Key belum diatur.');
-  if (!snapshotDataUrl) throw new Error('Snapshot model 3D tidak tersedia.');
-
-  const base64Match = snapshotDataUrl.match(/^data:([^;]+);base64,(.+)$/);
-  if (!base64Match) throw new Error('Format snapshot 3D tidak valid.');
-  const mimeType = base64Match[1] || 'image/png';
-  const base64Data = base64Match[2];
-
-  const productHint = formatModelLabel(fileName);
-  const userInstruction = (prompt || '').trim()
-    || `Place this 3D printed ${productHint} on a clean warm wooden studio table with soft natural lighting and realistic shadows.`;
-
-  const fullPrompt = [
-    'You are a professional e-commerce product photographer.',
-    'Use the attached image of a 3D printed object as the exact hero product (preserve its geometry, proportions, and color).',
-    `User instruction: "${userInstruction}"`,
-    'Requirements:',
-    '- Integrate the 3D object naturally into the requested scene with matching camera perspective, realistic contact shadows, and cohesive studio lighting.',
-    '- If the user asks to place or add another object (e.g., placing a Rubik\'s cube on a holder) or props, compose them realistically interacting with the 3D object.',
-    '- Commercial product photography quality, crisp focus, no watermark.'
-  ].join('\n');
-
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${encodeURIComponent(cleanKey)}`;
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [
-        {
-          parts: [
-            { text: fullPrompt },
-            { inlineData: { mimeType, data: base64Data } }
-          ]
-        }
-      ],
-      generationConfig: {
-        responseModalities: ['TEXT', 'IMAGE'],
-        imageConfig: {
-          aspectRatio: ratio === '9:16' ? '9:16' : '1:1'
-        }
-      }
-    })
-  });
-
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const apiMsg = data?.error?.message || `HTTP ${response.status}`;
-    if (/limit:\s*0|quota/i.test(apiMsg)) {
-      throw new Error('Kuota gambar Gemini API tidak tersedia pada Free Tier (limit: 0). Aktifkan Billing di Google AI Studio untuk generate gambar.');
-    }
-    throw new Error(`Gemini API gagal: ${apiMsg.split('\n')[0]}`);
-  }
-
-  const parts = data?.candidates?.[0]?.content?.parts || [];
-  const imagePart = parts.find((p) => p.inlineData?.data);
-  if (!imagePart) {
-    const textReply = parts.find((p) => p.text)?.text;
-    throw new Error(textReply || 'Gemini tidak mengembalikan gambar. Coba ubah prompt Anda.');
-  }
-
-  const outMime = imagePart.inlineData.mimeType || 'image/png';
-  return `data:${outMime};base64,${imagePart.inlineData.data}`;
-}
-
-// ---------------------------------------------------------
-// 5. GENERATOR GAMBAR LATAR AI (Untuk js/poster-maker.js)
+// 4. GENERATOR GAMBAR LATAR AI (Untuk js/poster-maker.js)
 // ---------------------------------------------------------
 export function buildAIBackgroundURL(scenePrompt, ratio = '1:1') {
   const basePrompt = (scenePrompt || '').trim() || 'Minimalist studio product display, soft lighting, clean background';
@@ -379,7 +211,7 @@ export function loadImageElement(url) {
 }
 
 // ---------------------------------------------------------
-// 6. BINDING OTOMATIS KE ELEMEN studio.html
+// 5. BINDING OTOMATIS KE ELEMEN studio.html
 // ---------------------------------------------------------
 function initStudioDatabaseBindings() {
   // Jika main.js sudah mengelola event tombol AI & validasi file, hindari listener ganda
@@ -484,12 +316,6 @@ window.StudioDB = {
   getCatalogHistory,
   saveCatalogHistory,
   clearCatalogHistory,
-  getGeminiApiKey,
-  setGeminiApiKey,
-  clearGeminiApiKey,
-  inferCatalogFromPrompt,
-  analyzePromptWithGemini,
-  generateProductPhotoWithGemini,
   validateStlFile,
   generateSceneSuggestion,
   generateProductCopywriting,

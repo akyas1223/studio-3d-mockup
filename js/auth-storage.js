@@ -1,12 +1,7 @@
 /**
  * auth-storage.js
- * Modul penyimpanan akun pengguna dan riwayat projek berbasis localStorage.
- * Dirancang modular agar mudah diganti dengan API backend/database di masa depan.
+ * Akun dan projek disimpan melalui API PHP/MySQL; riwayat perangkat tetap lokal.
  */
-
-const USERS_KEY = 'studio_users_v1';
-const SESSION_KEY = 'studio_session_v1';
-const PROJECTS_KEY = 'studio_projects_v1';
 
 // Tabel pendamping untuk riwayat perangkat (window.StudioDB / js/database.js).
 // database.js hanya menyimpan teks katalog; thumbnail & pengaturan 3D disimpan di sini
@@ -15,13 +10,16 @@ const DEVICE_EXTRAS_KEY = 'studio_catalog_extras_v1';
 const DEVICE_HIDDEN_KEY = 'studio_catalog_hidden_v1';
 
 export const PROJECT_SCHEMA_VERSION = 2;
-const MAX_PROJECTS_PER_USER = 30;
-const KEEP_THUMBS_ON_QUOTA = 8;
 
 // Thumbnail: kotak kecil terkompresi agar localStorage tetap ringan.
 export const THUMBNAIL_SIZE = 240;
 const THUMBNAIL_SOFT_LIMIT = 45000; // karakter data URL; di atas ini dikompres ulang lebih kecil
 const THUMBNAIL_HARD_LIMIT = 120000; // di atas ini ditolak saat membaca/menyimpan
+
+let currentUser = null;
+let currentUserPromise = null;
+let authGeneration = 0;
+let cachedUserProjects = [];
 
 function readJSON(key, fallback) {
   try {
@@ -36,16 +34,44 @@ function writeJSON(key, value) {
   localStorage.setItem(key, JSON.stringify(value));
 }
 
-function normalizeEmail(email) {
-  return String(email || '').trim().toLowerCase();
+async function apiRequest(url, options = {}) {
+  const method = options.method || 'GET';
+  const headers = {};
+  if (method !== 'GET') headers['X-Studio'] = '1';
+  if (options.body instanceof FormData) {
+    headers['X-Studio'] = '1';
+  } else if (options.body instanceof URLSearchParams) {
+    headers['Content-Type'] = 'application/x-www-form-urlencoded;charset=UTF-8';
+  } else if (options.body) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  let response;
+  try {
+    response = await fetch(url, {
+      ...options,
+      method,
+      headers,
+      credentials: 'same-origin'
+    });
+  } catch {
+    throw new Error('Tidak dapat menghubungi server PHP. Jalankan aplikasi melalui server PHP lokal.');
+  }
+
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error('Server PHP mengirim respons yang tidak valid.');
+  }
+  if (!response.ok || !result.ok) {
+    throw new Error(result.error || `Permintaan gagal (HTTP ${response.status}).`);
+  }
+  return result;
 }
 
-function encodeSecret(password) {
-  try {
-    return btoa(unescape(encodeURIComponent(String(password || ''))));
-  } catch {
-    return String(password || '');
-  }
+function normalizeEmail(email) {
+  return String(email || '').trim().toLowerCase();
 }
 
 function generateId(prefix = 'id') {
@@ -56,20 +82,32 @@ function generateId(prefix = 'id') {
 }
 
 /**
- * Mengambil data pengguna yang sedang aktif dari sesi.
+ * Mengambil data pengguna yang sedang aktif dari cache sesi server.
  * @returns {{ userId: string, name: string, email: string, loginAt: string } | null}
  */
 export function getCurrentUser() {
-  const session = readJSON(SESSION_KEY, null);
-  if (!session || !session.userId || !session.email) return null;
-  return session;
+  return currentUser;
+}
+
+export function restoreCurrentUser() {
+  if (!currentUserPromise) {
+    const generation = authGeneration;
+    currentUserPromise = apiRequest('api/auth.php').then(({ user }) => {
+      if (generation === authGeneration) currentUser = user || null;
+      return currentUser;
+    }).catch((error) => {
+      currentUserPromise = null;
+      throw error;
+    });
+  }
+  return currentUserPromise;
 }
 
 /**
- * Mendaftarkan akun pengguna baru dan langsung membuatnya masuk.
+ * Mendaftarkan akun pengguna baru di MySQL dan langsung membuatnya masuk.
  * @param {{ name: string, email: string, password: string }} payload
  */
-export function registerUser({ name, email, password }) {
+export async function registerUser({ name, email, password }) {
   const cleanName = String(name || '').trim();
   const cleanEmail = normalizeEmail(email);
   const cleanPassword = String(password || '');
@@ -84,38 +122,22 @@ export function registerUser({ name, email, password }) {
     return { ok: false, error: 'Kata sandi minimal 6 karakter.' };
   }
 
-  const users = readJSON(USERS_KEY, []);
-  if (users.some((u) => u.email === cleanEmail)) {
-    return { ok: false, error: 'Email sudah terdaftar. Silakan masuk.' };
-  }
-
-  const newUser = {
-    id: generateId('usr'),
-    name: cleanName,
-    email: cleanEmail,
-    secret: encodeSecret(cleanPassword),
-    createdAt: new Date().toISOString()
-  };
-
-  users.push(newUser);
-  writeJSON(USERS_KEY, users);
-
-  const session = {
-    userId: newUser.id,
-    name: newUser.name,
-    email: newUser.email,
-    loginAt: new Date().toISOString()
-  };
-  writeJSON(SESSION_KEY, session);
-
-  return { ok: true, user: session };
+  const result = await apiRequest('api/auth.php', {
+    method: 'POST',
+    body: new URLSearchParams({ action: 'register', name: cleanName, email: cleanEmail, password: cleanPassword })
+  });
+  authGeneration += 1;
+  currentUser = result.user;
+  currentUserPromise = Promise.resolve(currentUser);
+  cachedUserProjects = [];
+  return result;
 }
 
 /**
- * Memvalidasi email & kata sandi lalu membuat sesi aktif.
+ * Memvalidasi email & kata sandi melalui server lalu membuat sesi aktif.
  * @param {{ email: string, password: string }} payload
  */
-export function loginUser({ email, password }) {
+export async function loginUser({ email, password }) {
   const cleanEmail = normalizeEmail(email);
   const cleanPassword = String(password || '');
 
@@ -123,29 +145,28 @@ export function loginUser({ email, password }) {
     return { ok: false, error: 'Email dan kata sandi wajib diisi.' };
   }
 
-  const users = readJSON(USERS_KEY, []);
-  const matched = users.find(
-    (u) => u.email === cleanEmail && u.secret === encodeSecret(cleanPassword)
-  );
-
-  if (!matched) {
-    return { ok: false, error: 'Email atau kata sandi salah.' };
-  }
-
-  const session = {
-    userId: matched.id,
-    name: matched.name,
-    email: matched.email,
-    loginAt: new Date().toISOString()
-  };
-  writeJSON(SESSION_KEY, session);
-
-  return { ok: true, user: session };
+  const result = await apiRequest('api/auth.php', {
+    method: 'POST',
+    body: new URLSearchParams({ action: 'login', email: cleanEmail, password: cleanPassword })
+  });
+  authGeneration += 1;
+  currentUser = result.user;
+  currentUserPromise = Promise.resolve(currentUser);
+  cachedUserProjects = [];
+  return result;
 }
 
-/** Menghapus sesi pengguna aktif. */
-export function logoutUser() {
-  localStorage.removeItem(SESSION_KEY);
+/** Menghapus sesi pengguna di server. */
+export async function logoutUser() {
+  const result = await apiRequest('api/auth.php', {
+    method: 'POST',
+    body: new URLSearchParams({ action: 'logout' })
+  });
+  authGeneration += 1;
+  currentUser = null;
+  currentUserPromise = Promise.resolve(null);
+  cachedUserProjects = [];
+  return result;
 }
 
 // ==========================================================================
@@ -222,45 +243,6 @@ function normalizeProject(raw) {
     },
     thumbnail: cleanThumbnail(raw.thumbnail)
   };
-}
-
-// Tanda tangan konfigurasi (tanpa id/waktu/thumbnail) untuk mencegah entri ganda yang identik.
-function projectSignature(project) {
-  return JSON.stringify([
-    project.fileName,
-    project.modelSettings,
-    project.scenePreset,
-    project.aiPrompt,
-    project.catalogText,
-    project.exportConfig
-  ]);
-}
-
-/**
- * Menulis daftar projek satu user dengan fallback bertahap jika kuota localStorage penuh:
- * buang thumbnail entri lama dulu, lalu semua thumbnail, terakhir pangkas entri terlama.
- */
-function persistUserList(allProjects, userId, list) {
-  const attempts = [
-    (l) => l,
-    (l) => l.map((p, i) => (i >= KEEP_THUMBS_ON_QUOTA ? { ...p, thumbnail: null } : p)),
-    (l) => l.map((p, i) => (i >= 1 ? { ...p, thumbnail: null } : p)),
-    (l) => l.map((p) => ({ ...p, thumbnail: null })),
-    (l) => l.slice(0, 10).map((p) => ({ ...p, thumbnail: null }))
-  ];
-
-  let lastError = null;
-  for (const transform of attempts) {
-    const next = transform(list);
-    try {
-      allProjects[userId] = next;
-      writeJSON(PROJECTS_KEY, allProjects);
-      return next;
-    } catch (err) {
-      lastError = err;
-    }
-  }
-  throw lastError;
 }
 
 // ==========================================================================
@@ -372,56 +354,39 @@ export async function compressThumbnail(source, options = {}) {
 // Riwayat projek per akun
 // ==========================================================================
 /**
- * Mengambil seluruh daftar projek tersimpan milik user tertentu (terbaru dulu).
- * Data lama (v1) otomatis dinormalkan ke skema terbaru.
+ * Mengambil daftar projek akun dari API/MySQL (terbaru dulu).
  * @param {string} userId
  */
-export function getUserProjects(userId) {
-  if (!userId) return [];
-  const allProjects = readJSON(PROJECTS_KEY, {});
-  const list = allProjects[userId];
-  if (!Array.isArray(list)) return [];
-  return list.map(normalizeProject).filter(Boolean);
+export async function getUserProjects(userId) {
+  if (!userId || String(currentUser?.userId) !== String(userId)) return [];
+  const { projects } = await apiRequest('api/projects.php');
+  cachedUserProjects = projects.map(normalizeProject).filter(Boolean);
+  return cachedUserProjects;
 }
 
 /**
- * Menyimpan projek ke riwayat user. Jika konfigurasinya identik dengan projek terbaru,
- * entri tersebut diperbarui (waktu & thumbnail) alih-alih menambah entri ganda.
+ * Menyimpan projek ke MySQL. Konfigurasi terbaru yang identik akan diperbarui, bukan diduplikasi.
  * @param {string} userId
  * @param {object} projectData
  *   { fileName, modelSettings, scenePreset, aiPrompt, catalogText, exportConfig,
  *     thumbnail, origin: 'manual'|'poster', catalogId }
  */
-export function saveUserProject(userId, projectData) {
-  if (!userId) throw new Error('Pengguna belum masuk.');
-
-  const allProjects = readJSON(PROJECTS_KEY, {});
-  const currentList = getUserProjects(userId);
-
+export async function saveUserProject(userId, projectData) {
+  if (!userId || String(currentUser?.userId) !== String(userId)) {
+    throw new Error('Pengguna belum masuk.');
+  }
   const item = normalizeProject({
     ...projectData,
     id: generateId('prj'),
     savedAt: new Date().toISOString()
   });
-
-  const latest = currentList[0];
-  let saved = item;
-  let rest = currentList;
-
-  if (latest && projectSignature(latest) === projectSignature(item)) {
-    saved = {
-      ...latest,
-      savedAt: item.savedAt,
-      origin: item.origin === 'poster' || latest.origin === 'poster' ? 'poster' : 'manual',
-      catalogId: item.catalogId || latest.catalogId,
-      thumbnail: item.thumbnail || latest.thumbnail
-    };
-    rest = currentList.slice(1);
-  }
-
-  const nextList = [saved, ...rest].slice(0, MAX_PROJECTS_PER_USER);
-  const persisted = persistUserList(allProjects, userId, nextList);
-  return persisted.find((p) => p.id === saved.id) || saved;
+  const { project } = await apiRequest('api/projects.php', {
+    method: 'POST',
+    body: JSON.stringify({ action: 'save', project: item })
+  });
+  const saved = normalizeProject(project);
+  cachedUserProjects = [saved, ...cachedUserProjects.filter((entry) => entry.id !== saved.id)].slice(0, 30);
+  return saved;
 }
 
 /**
@@ -429,14 +394,16 @@ export function saveUserProject(userId, projectData) {
  * @param {string} userId
  * @param {string} projectId
  */
-export function deleteUserProject(userId, projectId) {
-  if (!userId || !projectId) return [];
-  const allProjects = readJSON(PROJECTS_KEY, {});
-  const currentList = Array.isArray(allProjects[userId]) ? allProjects[userId] : [];
-  const nextList = currentList.filter((item) => item.id !== projectId);
-  allProjects[userId] = nextList;
-  writeJSON(PROJECTS_KEY, allProjects);
-  return getUserProjects(userId);
+export async function deleteUserProject(userId, projectId) {
+  if (!userId || !projectId || String(currentUser?.userId) !== String(userId)) {
+    throw new Error('Sesi akun tidak valid. Silakan masuk kembali.');
+  }
+  await apiRequest('api/projects.php', {
+    method: 'POST',
+    body: JSON.stringify({ action: 'delete', id: projectId })
+  });
+  cachedUserProjects = cachedUserProjects.filter((project) => project.id !== projectId);
+  return cachedUserProjects;
 }
 
 // ==========================================================================
@@ -555,7 +522,9 @@ export function getDeviceHistory(userId = null) {
   const hidden = new Set(readJSON(DEVICE_HIDDEN_KEY, []));
   const extras = readJSON(DEVICE_EXTRAS_KEY, {});
   const synced = new Set(
-    userId ? getUserProjects(userId).map((p) => p.catalogId).filter(Boolean) : []
+    userId && String(currentUser?.userId) === String(userId)
+      ? cachedUserProjects.map((p) => p.catalogId).filter(Boolean)
+      : []
   );
 
   return readStudioDBHistory()

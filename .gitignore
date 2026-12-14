@@ -59,4 +59,5 @@ temp/
 
 # Rahasia & data server
 private/cloudflare.php
+private/database.php
 private/*.data.php

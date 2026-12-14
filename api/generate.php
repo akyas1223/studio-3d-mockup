@@ -46,6 +46,26 @@ if ($mode === 'ai') {
     $fields['input_image_0'] = new CURLFile($image['tmp_name'], $info['mime'], 'model.png');
 }
 
+$memoryPrompt = trim((string) ($_POST['memory_prompt'] ?? ''));
+if (strlen($memoryPrompt) > 600) fail(422, 'Aturan gaya memori terlalu panjang (maksimal 600 karakter).');
+if ($memoryPrompt !== '') $fields['prompt'] .= ' Visual style rules: ' . $memoryPrompt;
+$promptWithoutRef = $fields['prompt'];
+$refFile = null;
+$refData = (string) ($_POST['reference_image'] ?? '');
+if ($mode === 'ai' && $refData !== '') {
+    $refBytes = null;
+    if (strlen($refData) <= 300000 && preg_match('~^data:image/(?:png|jpeg);base64,([A-Za-z0-9+/=]+)$~', $refData, $m)) {
+        $refBytes = base64_decode($m[1], true);
+    }
+    $refInfo = $refBytes ? @getimagesizefromstring($refBytes) : false;
+    if (!$refInfo || $refInfo[0] >= 512 || $refInfo[1] >= 512) fail(422, 'Gambar referensi memori tidak valid (PNG/JPEG, lebih kecil dari 512×512).');
+    $refFile = tempnam(sys_get_temp_dir(), 'ref');
+    file_put_contents($refFile, $refBytes);
+    register_shutdown_function(fn () => @unlink($refFile));
+    $fields['input_image_1'] = new CURLFile($refFile, $refInfo['mime'], 'reference.png');
+    $fields['prompt'] .= ' Image 1 shows the same product and its reference look: follow its finish and style, but keep the product shape and angle from image 0.';
+}
+
 $limits = [
     'user:' . $email => (int) ($config['limit_per_user'] ?? 5),
     'ip:' . client_ip() => (int) ($config['limit_per_ip'] ?? 15),
@@ -58,18 +78,25 @@ if ($hit !== null) {
 }
 
 set_time_limit(150);
-$curl = curl_init("https://api.cloudflare.com/client/v4/accounts/$account/ai/run/@cf/black-forest-labs/flux-2-klein-4b");
-curl_setopt_array($curl, [
-    CURLOPT_POST => true,
-    CURLOPT_POSTFIELDS => $fields, // array = multipart/form-data
-    CURLOPT_HTTPHEADER => ["Authorization: Bearer $token"],
-    CURLOPT_RETURNTRANSFER => true,
-    CURLOPT_CONNECTTIMEOUT => 15,
-    CURLOPT_TIMEOUT => 120,
-]);
-$body = curl_exec($curl);
-$status = (int) curl_getinfo($curl, CURLINFO_HTTP_CODE);
-$curlError = curl_error($curl);
+$call = function (array $f) use ($account, $token): array {
+    $curl = curl_init("https://api.cloudflare.com/client/v4/accounts/$account/ai/run/@cf/black-forest-labs/flux-2-klein-4b");
+    curl_setopt_array($curl, [
+        CURLOPT_POST => true,
+        CURLOPT_POSTFIELDS => $f, // array = multipart/form-data
+        CURLOPT_HTTPHEADER => ["Authorization: Bearer $token"],
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 15,
+        CURLOPT_TIMEOUT => 120,
+    ]);
+    return [curl_exec($curl), (int) curl_getinfo($curl, CURLINFO_HTTP_CODE), curl_error($curl)];
+};
+[$body, $status, $curlError] = $call($fields);
+// Cadangan: bila model menolak gambar referensi kedua, ulangi tanpa gambar (gaya tetap lewat teks).
+if ($refFile && $status >= 400 && $status < 500 && !in_array($status, [401, 403, 429], true)) {
+    unset($fields['input_image_1']);
+    $fields['prompt'] = $promptWithoutRef;
+    [$body, $status, $curlError] = $call($fields);
+}
 
 $json = is_string($body) ? json_decode($body, true) : null;
 $base64 = $json['result']['image'] ?? null;
