@@ -1,22 +1,10 @@
-// AI Memory: preset referensi produk (foto master + aturan gaya), disimpan di localStorage.
-const KEY = 'ai_product_memories';
-const ACTIVE_KEY = 'ai_active_memory';
+// Gambar contoh poster: satu foto acuan gaya, disimpan di localStorage.
+const KEY = 'poster_sample_image';
 const MAX_SIDE = 400;
-const MAX_ITEMS = 12;
+let sample = '';
+try { sample = localStorage.getItem(KEY) || ''; } catch { /* abaikan */ }
 
-const read = () => { try { const v = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(v) ? v : []; } catch { return []; } };
-const write = (list) => { try { localStorage.setItem(KEY, JSON.stringify(list)); return true; } catch { return false; } };
-let activeId = '';
-try { activeId = localStorage.getItem(ACTIVE_KEY) || ''; } catch { /* abaikan */ }
-
-export function getActiveMemory() {
-  return read().find((m) => m.id === activeId) || null;
-}
-
-function setActive(id) {
-  activeId = id;
-  try { localStorage.setItem(ACTIVE_KEY, id); } catch { /* abaikan */ }
-}
+export const getSampleImage = () => sample;
 
 // Muat dalam kotak 400x400 tanpa mengubah proporsi, simpan sebagai JPEG base64.
 export function compressReference(file) {
@@ -56,83 +44,34 @@ function init() {
   slot.dataset.ready = '1';
   slot.classList.add('control-group');
 
-  const thumb = el('img', { className: 'aim-thumb', alt: '', hidden: true });
-  const select = el('select', { className: 'select-input', id: 'aim-select' });
-  const addBtn = el('button', { type: 'button', className: 'aim-btn', textContent: '+ Simpan Referensi' });
-  const delBtn = el('button', { type: 'button', className: 'aim-btn aim-danger', textContent: 'Hapus' });
+  const thumb = el('img', { className: 'aim-thumb', alt: 'Gambar contoh terpilih' });
+  const file = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true });
+  const pick = el('button', { type: 'button', className: 'aim-btn', textContent: 'Pilih gambar contoh' });
+  const remove = el('button', { type: 'button', className: 'aim-btn aim-danger', textContent: 'Lepas' });
+  const error = el('p', { className: 'aim-error' });
   slot.append(
-    el('label', { className: 'group-title', htmlFor: 'aim-select', textContent: 'Memori produk' }),
-    el('div', { className: 'aim-row' }, [thumb, select]),
-    el('div', { className: 'aim-actions' }, [addBtn, delBtn])
+    el('span', { className: 'group-title', textContent: 'Gambar contoh poster' }),
+    el('div', { className: 'aim-row' }, [thumb, pick]),
+    el('div', { className: 'aim-actions' }, [remove]),
+    error, file
   );
 
   const render = () => {
-    const list = read();
-    if (!list.some((m) => m.id === activeId)) setActive('');
-    select.replaceChildren(el('option', { value: '', textContent: 'Tanpa memori' }),
-      ...list.map((m) => el('option', { value: m.id, textContent: m.name })));
-    select.value = activeId;
-    const memory = getActiveMemory();
-    thumb.hidden = !memory?.referenceImage;
-    if (memory?.referenceImage) thumb.src = memory.referenceImage;
-    delBtn.disabled = !memory;
+    thumb.hidden = !sample;
+    if (sample) thumb.src = sample;
+    remove.disabled = !sample;
   };
-  select.addEventListener('change', () => { setActive(select.value); render(); });
-  delBtn.addEventListener('click', () => {
-    const memory = getActiveMemory();
-    if (memory && window.confirm(`Hapus memori "${memory.name}"?`)) {
-      write(read().filter((m) => m.id !== memory.id));
-      setActive('');
-      render();
-    }
-  });
-
-  // Modal simpan referensi
-  const name = el('input', { className: 'select-input', maxLength: 40, placeholder: 'Nama memori, mis. Kotak organizer hitam' });
-  const file = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp' });
-  const preview = el('img', { className: 'aim-thumb aim-preview', alt: '', hidden: true });
-  const style = el('textarea', { className: 'textarea-input', rows: 3, maxLength: 600, placeholder: 'Aturan gaya, mis. warna hitam doff, cahaya lembut, latar putih bersih' });
-  const error = el('p', { className: 'aim-error' });
-  const cancel = el('button', { type: 'button', className: 'aim-btn', textContent: 'Batal' });
-  const save = el('button', { type: 'button', className: 'aim-btn aim-primary', textContent: 'Simpan' });
-  const modal = el('div', { className: 'aim-modal', hidden: true }, [
-    el('div', { className: 'aim-card' }, [
-      el('h3', { textContent: 'Simpan Referensi Produk' }),
-      name, el('label', { className: 'aim-label', textContent: 'Foto master produk' }), file, preview,
-      el('label', { className: 'aim-label', textContent: 'Aturan gaya visual' }), style, error,
-      el('div', { className: 'aim-actions' }, [cancel, save])
-    ])
-  ]);
-  document.body.append(modal);
-
-  let image = '';
-  const close = () => { modal.hidden = true; };
-  addBtn.addEventListener('click', () => {
-    [name.value, style.value, error.textContent, image, file.value] = ['', '', '', '', ''];
-    preview.hidden = true;
-    modal.hidden = false;
-    name.focus();
-  });
-  cancel.addEventListener('click', close);
-  modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+  const set = (value) => {
+    sample = value;
+    try { localStorage.setItem(KEY, value); } catch { /* tetap dipakai sampai halaman ditutup */ }
+    render();
+  };
+  pick.addEventListener('click', () => file.click());
+  remove.addEventListener('click', () => set(''));
   file.addEventListener('change', async () => {
     error.textContent = '';
-    try {
-      image = await compressReference(file.files[0]);
-      preview.src = image;
-      preview.hidden = false;
-    } catch (err) { image = ''; preview.hidden = true; error.textContent = err.message; }
-  });
-  save.addEventListener('click', () => {
-    const list = read();
-    if (!name.value.trim()) { error.textContent = 'Nama memori wajib diisi.'; return; }
-    if (!image && !style.value.trim()) { error.textContent = 'Isi foto master atau aturan gaya.'; return; }
-    if (list.length >= MAX_ITEMS) { error.textContent = `Maksimal ${MAX_ITEMS} memori. Hapus salah satu dulu.`; return; }
-    const item = { id: `m${Date.now().toString(36)}`, name: name.value.trim(), referenceImage: image, stylePrompt: style.value.trim() };
-    if (!write([...list, item])) { error.textContent = 'Penyimpanan browser penuh. Hapus memori lama.'; return; }
-    setActive(item.id);
-    render();
-    close();
+    try { set(await compressReference(file.files[0])); } catch (err) { error.textContent = err.message; }
+    file.value = '';
   });
   render();
 }
