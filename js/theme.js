@@ -18,7 +18,11 @@ if (themeToggleBtn) {
 
 function updateToggleText(theme) {
   if (!themeToggleBtn) return;
-  themeToggleBtn.textContent = theme === 'light' ? 'Mode Gelap' : 'Mode Terang';
+  // Tombol hanya berupa ikon; teks dipindah ke aria-label/title agar tetap terbaca pembaca layar.
+  const label = theme === 'light' ? 'Beralih ke mode gelap' : 'Beralih ke mode terang';
+  themeToggleBtn.textContent = '';
+  themeToggleBtn.setAttribute('aria-label', label);
+  themeToggleBtn.title = theme === 'light' ? 'Mode gelap' : 'Mode terang';
 }
 
 const navMenuBtn = document.getElementById('nav-menu-toggle');

@@ -138,7 +138,8 @@ async function handleHistoryAction(event) {
 
   try {
     if (button.dataset.action === 'load') {
-      onLoadProject?.(project);
+      button.disabled = true;
+      await onLoadProject?.(project);
       return;
     }
 

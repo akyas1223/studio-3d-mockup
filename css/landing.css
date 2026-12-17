@@ -640,12 +640,6 @@ section[id] {
 @media (max-width: 520px) {
 
 
-  #theme-toggle {
-    min-width: 0;
-    padding: 7px 11px;
-    font-size: 12.5px;
-  }
-
   .hero-actions {
     flex-direction: column;
     align-items: stretch;
@@ -669,24 +663,6 @@ section[id] {
 
   .plate-specs {
     grid-template-columns: repeat(2, auto);
-  }
-}
-
-@media (max-width: 420px) {
-  #theme-toggle {
-    position: relative;
-    width: 36px;
-    min-width: 36px;
-    height: 36px;
-    padding: 0;
-    overflow: hidden;
-    text-indent: -9999px;
-  }
-
-  #theme-toggle::before {
-    position: absolute;
-    left: 11px;
-    margin-right: 0;
   }
 }
 
@@ -723,4 +699,21 @@ section[id] {
   background:
     radial-gradient(ellipse 75% 70% at 50% 55%, color-mix(in srgb, var(--tint) 14%, transparent), transparent 75%),
     var(--canvas-bg);
+}
+
+/* Navbar HP: semua kontrol muat dalam satu baris */
+.nav-brand { min-width: 0; }
+.nav-brand span { overflow: hidden; text-overflow: ellipsis; }
+.nav-links { flex: 0 0 auto; }
+
+@media (max-width: 720px) {
+  .navbar { padding-right: 14px; padding-left: 14px; gap: 8px; }
+  .nav-links { gap: 6px; }
+  .nav-menu-btn { flex: 0 0 auto; }
+}
+
+@media (max-width: 420px) {
+  .nav-brand { gap: 7px; font-size: 14px; }
+  .brand-logo { width: 30px; height: 30px; }
+  .nav-links .btn-outline { padding: 7px 12px; }
 }
