@@ -475,7 +475,7 @@ generateBtn?.addEventListener('click', async () => {
   if (wasAutoRotating && threeStudio.controls) threeStudio.controls.autoRotate = false;
 
   try {
-    const { canvas, remaining } = await createProductPhoto({
+    const { canvas, remaining, sampleIgnored } = await createProductPhoto({
       studio: threeStudio,
       mode: photoMode,
       ratio: studioState.ratio,
@@ -495,6 +495,7 @@ generateBtn?.addEventListener('click', async () => {
     document.getElementById('preview-placeholder-box')?.style.setProperty('display', 'none');
     document.getElementById('preview-modal')?.classList.remove('hidden');
     showToast(`Foto produk berhasil dibuat. Sisa jatah hari ini: ${remaining}.`, 'info');
+    if (sampleIgnored) showToast('AI menolak gambar contoh, jadi foto dibuat tanpanya.', 'warning');
 
     try {
       await syncProjectHistory({ origin: 'poster', config: captureProjectConfig(), thumbnailSource: canvas });

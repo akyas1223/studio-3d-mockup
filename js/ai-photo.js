@@ -1,6 +1,6 @@
 // Foto produk lewat api/generate.php (Cloudflare Workers AI).
 import { loadImage } from './poster-maker.js';
-import { getActiveMemory } from './ai-memory.js';
+import { getSampleImage } from './ai-memory.js';
 
 const MAX_REF = 511; // gambar acuan harus lebih kecil dari 512x512
 const SIZES = { '1:1': [1024, 1024], '9:16': [720, 1280] };
@@ -92,11 +92,8 @@ export async function createProductPhoto({ studio, mode, ratio, angle, prompt, o
   form.append('ratio', ratio);
   form.append('angle', angle);
   form.append('prompt', prompt);
-  const memory = getActiveMemory();
-  if (memory) {
-    form.append('memory_prompt', memory.stylePrompt || '');
-    if (mode === 'ai' && memory.referenceImage) form.append('reference_image', memory.referenceImage);
-  }
+  const sample = getSampleImage();
+  if (sample) form.append('reference_image', sample);
   if (mode === 'ai') form.append('image', await shrinkSnapshot(snapshot), 'model.png');
 
   onStatus(mode === 'ai' ? 'AI sedang membuat foto...' : 'AI sedang membuat latar...');
@@ -115,5 +112,5 @@ export async function createProductPhoto({ studio, mode, ratio, angle, prompt, o
   const ctx = canvas.getContext('2d');
   ctx.drawImage(output, 0, 0, width, height);
   if (mode === 'asli') placeProduct(ctx, snapshot, width, height, angle);
-  return { canvas, remaining: result.remaining };
+  return { canvas, remaining: result.remaining, sampleIgnored: result.sample_ignored };
 }

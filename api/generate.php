@@ -46,24 +46,23 @@ if ($mode === 'ai') {
     $fields['input_image_0'] = new CURLFile($image['tmp_name'], $info['mime'], 'model.png');
 }
 
-$memoryPrompt = trim((string) ($_POST['memory_prompt'] ?? ''));
-if (strlen($memoryPrompt) > 600) fail(422, 'Aturan gaya memori terlalu panjang (maksimal 600 karakter).');
-if ($memoryPrompt !== '') $fields['prompt'] .= ' Visual style rules: ' . $memoryPrompt;
 $promptWithoutRef = $fields['prompt'];
 $refFile = null;
 $refData = (string) ($_POST['reference_image'] ?? '');
-if ($mode === 'ai' && $refData !== '') {
+if ($refData !== '') {
     $refBytes = null;
     if (strlen($refData) <= 300000 && preg_match('~^data:image/(?:png|jpeg);base64,([A-Za-z0-9+/=]+)$~', $refData, $m)) {
         $refBytes = base64_decode($m[1], true);
     }
     $refInfo = $refBytes ? @getimagesizefromstring($refBytes) : false;
-    if (!$refInfo || $refInfo[0] >= 512 || $refInfo[1] >= 512) fail(422, 'Gambar referensi memori tidak valid (PNG/JPEG, lebih kecil dari 512×512).');
+    if (!$refInfo || $refInfo[0] >= 512 || $refInfo[1] >= 512) fail(422, 'Gambar contoh tidak valid (PNG/JPEG, lebih kecil dari 512×512).');
     $refFile = tempnam(sys_get_temp_dir(), 'ref');
     file_put_contents($refFile, $refBytes);
     register_shutdown_function(fn () => @unlink($refFile));
-    $fields['input_image_1'] = new CURLFile($refFile, $refInfo['mime'], 'reference.png');
-    $fields['prompt'] .= ' Image 1 shows the same product and its reference look: follow its finish and style, but keep the product shape and angle from image 0.';
+    $slot = $mode === 'ai' ? 1 : 0; // mode asli tidak mengirim potret model
+    $fields["input_image_$slot"] = new CURLFile($refFile, $refInfo['mime'], 'reference.png');
+    $fields['prompt'] .= " Image $slot is a sample poster: copy only its color palette, lighting, background mood and composition. "
+        . 'Do not copy its product, text or logos.';
 }
 
 $limits = [
@@ -93,7 +92,8 @@ $call = function (array $f) use ($account, $token): array {
 [$body, $status, $curlError] = $call($fields);
 // Cadangan: bila model menolak gambar referensi kedua, ulangi tanpa gambar (gaya tetap lewat teks).
 if ($refFile && $status >= 400 && $status < 500 && !in_array($status, [401, 403, 429], true)) {
-    unset($fields['input_image_1']);
+    unset($fields["input_image_$slot"]);
+    $refFile = null;
     $fields['prompt'] = $promptWithoutRef;
     [$body, $status, $curlError] = $call($fields);
 }
@@ -103,7 +103,7 @@ $base64 = $json['result']['image'] ?? null;
 if ($status === 200 && is_string($base64) && $base64 !== '') {
     $mime = str_starts_with($base64, 'iVBOR') ? 'image/png' : 'image/jpeg';
     $left = with_store('usage', fn (array &$d) => $limits['user:' . $email] - ($d['count']['user:' . $email] ?? 0));
-    respond(200, ['ok' => true, 'image' => "data:$mime;base64,$base64", 'remaining' => max(0, $left)]);
+    respond(200, ['ok' => true, 'image' => "data:$mime;base64,$base64", 'remaining' => max(0, $left), 'sample_ignored' => $refData !== '' && !$refFile]);
 }
 
 take_quota($limits, -1); // gagal: jatah dikembalikan
