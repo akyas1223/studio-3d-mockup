@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { ThreeStudio } from './three-studio.js';
 import { createProductPhoto } from './ai-photo.js';
+import { clearSampleImage } from './ai-memory.js';
+import {
+  loadModel as loadStoredModel,
+  saveModel as saveStoredModel
+} from './model-store.js';
 import {
   attachCatalogExtras,
   compressThumbnail,
@@ -73,6 +78,8 @@ const dropzone = document.getElementById('canvas-dropzone');
 
 let isLoadingModel = false;
 let modelStatusText = fileNameDisplay?.textContent || 'Belum ada model';
+let activeModelBuffer = null;
+let modelLoadPromise = null;
 
 function setStatusText(text) {
   if (fileNameDisplay) fileNameDisplay.textContent = text;
@@ -85,37 +92,48 @@ function setModelControlsDisabled(disabled) {
 }
 
 async function loadModel(task, pendingName) {
-  if (isLoadingModel) return;
+  if (isLoadingModel) return modelLoadPromise || false;
   isLoadingModel = true;
-  setModelControlsDisabled(true);
-  setStatusText(`Memuat: ${pendingName}`);
+  modelLoadPromise = (async () => {
+    setModelControlsDisabled(true);
+    setStatusText(`Memuat: ${pendingName}`);
 
-  try {
-    const { fileName, statusName = fileName } = await task();
+    try {
+      const { fileName, statusName = fileName, arrayBuffer } = await task();
 
-    studioState.hasModel = true;
-    studioState.fileName = fileName;
-    modelStatusText = `Aktif: ${statusName}`;
-    setStatusText(modelStatusText);
-    document.getElementById('canvas-empty-state')?.classList.add('hidden');
+      studioState.hasModel = true;
+      studioState.fileName = fileName;
+      activeModelBuffer = arrayBuffer instanceof ArrayBuffer ? arrayBuffer : null;
+      modelStatusText = `Aktif: ${statusName}`;
+      setStatusText(modelStatusText);
+      document.getElementById('canvas-empty-state')?.classList.add('hidden');
 
-    const cleanTitle = fileName.replace(/\.stl$/i, '').replace(/[-_]/g, ' ');
-    const titleInput = document.getElementById('product-title');
-    if (titleInput) titleInput.value = cleanTitle;
+      const cleanTitle = fileName.replace(/\.stl$/i, '').replace(/[-_]/g, ' ');
+      const titleInput = document.getElementById('product-title');
+      if (titleInput) titleInput.value = cleanTitle;
 
-    threeStudio.setColor(studioState.color);
-    threeStudio.setMaterial(studioState.material);
-    threeStudio.applyLighting(studioState.lighting);
-    threeStudio.setCameraPreset(studioState.angle);
-  } catch (error) {
-    console.error('[3D Engine] Gagal memuat model:', error);
-    setStatusText(modelStatusText);
-    showToast(error?.message || 'Gagal memuat model 3D.', 'error');
-  } finally {
-    isLoadingModel = false;
-    setModelControlsDisabled(false);
-    if (sampleModelSelect) sampleModelSelect.value = '';
-  }
+      threeStudio.setColor(studioState.color);
+      threeStudio.setMaterial(studioState.material);
+      threeStudio.applyLighting(studioState.lighting);
+      threeStudio.setCameraPreset(studioState.angle);
+
+      if (activeModelBuffer) {
+        await saveStoredModel(fileName, fileName, activeModelBuffer);
+      }
+      return true;
+    } catch (error) {
+      console.error('[3D Engine] Gagal memuat model:', error);
+      setStatusText(modelStatusText);
+      showToast(error?.message || 'Gagal memuat model 3D.', 'error');
+      return false;
+    } finally {
+      isLoadingModel = false;
+      modelLoadPromise = null;
+      setModelControlsDisabled(false);
+      if (sampleModelSelect) sampleModelSelect.value = '';
+    }
+  })();
+  return modelLoadPromise;
 }
 
 const isStlFile = (file) => file && /\.stl$/i.test(file.name);
@@ -127,8 +145,9 @@ function loadUserFile(file) {
     return;
   }
   loadModel(async () => {
-    await threeStudio.loadSTLFile(file);
-    return { fileName: file.name };
+    const arrayBuffer = await file.arrayBuffer();
+    await threeStudio.loadSTLFile(arrayBuffer);
+    return { fileName: file.name, arrayBuffer };
   }, file.name);
 }
 
@@ -189,19 +208,19 @@ async function loadBundledSample() {
     try {
       const response = await fetch(url);
       if (!response.ok) continue;
-      const blob = await response.blob();
       const name = url.split('/').pop();
-      const stlFile = new File([blob], name, { type: 'application/octet-stream' });
-      await threeStudio.loadSTLFile(stlFile);
-      return { fileName: name, statusName: 'Sampel 3D' };
+      const arrayBuffer = await response.arrayBuffer();
+      await threeStudio.loadSTLFile(arrayBuffer);
+      return { fileName: name, statusName: 'Sampel 3D', arrayBuffer };
     } catch (error) {
       // Lanjut ke sumber berikutnya
     }
   }
 
   const fallbackFile = createProceduralSampleFile();
-  await threeStudio.loadSTLFile(fallbackFile);
-  return { fileName: fallbackFile.name, statusName: 'Sampel 3D' };
+  const arrayBuffer = await fallbackFile.arrayBuffer();
+  await threeStudio.loadSTLFile(arrayBuffer);
+  return { fileName: fallbackFile.name, statusName: 'Sampel 3D', arrayBuffer };
 }
 
 sampleBtn?.addEventListener('click', () => {
@@ -217,8 +236,11 @@ sampleModelSelect?.addEventListener('change', () => {
   const label = option.textContent.trim();
   const fileName = option.dataset.modelName || url.split('/').pop();
   loadModel(async () => {
-    await threeStudio.loadSTLFromURL(url);
-    return { fileName, statusName: `Sampel: ${label}` };
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`Gagal memuat model dari ${url}.`);
+    const arrayBuffer = await response.arrayBuffer();
+    await threeStudio.loadSTLFile(arrayBuffer);
+    return { fileName, statusName: `Sampel: ${label}`, arrayBuffer };
   }, label);
 });
 
@@ -236,8 +258,11 @@ if (requestedSample) {
   } else {
     const sampleUrl = `assets/${requestedSample}`;
     loadModel(async () => {
-      await threeStudio.loadSTLFromURL(sampleUrl);
-      return { fileName: requestedSample, statusName: requestedSample };
+      const response = await fetch(sampleUrl);
+      if (!response.ok) throw new Error(`Gagal memuat model dari ${sampleUrl}.`);
+      const arrayBuffer = await response.arrayBuffer();
+      await threeStudio.loadSTLFile(arrayBuffer);
+      return { fileName: requestedSample, statusName: requestedSample, arrayBuffer };
     }, requestedSample);
   }
 }
@@ -498,7 +523,14 @@ generateBtn?.addEventListener('click', async () => {
     if (sampleIgnored) showToast('AI menolak gambar contoh, jadi foto dibuat tanpanya.', 'warning');
 
     try {
-      await syncProjectHistory({ origin: 'poster', config: captureProjectConfig(), thumbnailSource: canvas });
+      await syncProjectHistory({
+        origin: 'poster',
+        config: captureProjectConfig(),
+        thumbnailSource: canvas,
+        // Foto hasil disimpan lebih besar daripada thumbnail biasa agar bisa ditampilkan lagi dari Riwayat.
+        thumbnailFit: studioState.ratio === '1:1' ? 'cover' : 'contain',
+        thumbnailOptions: { size: 512, softLimit: 90000 }
+      });
     } catch (historyError) {
       console.error('[History] Gagal menyimpan riwayat foto.', historyError);
       showToast('Foto dibuat, tetapi riwayat gagal disimpan.', 'warning');
@@ -642,11 +674,11 @@ function capture3DSnapshot() {
 
 /**
  * Menyimpan satu konfigurasi ke riwayat yang tepat (akun aktif atau perangkat).
- * @returns {Promise<'account'|'device'>} Tujuan penyimpanan.
+ * @returns {Promise<{ target: 'account'|'device', projectId: string }>} Tujuan dan ID projek.
  */
-async function syncProjectHistory({ origin, config, thumbnailSource, thumbnailFit = 'cover', catalogEntryId = '' }) {
+async function syncProjectHistory({ origin, config, thumbnailSource, thumbnailFit = 'cover', thumbnailOptions = {}, catalogEntryId = '' }) {
   const thumbnail = thumbnailSource
-    ? await compressThumbnail(thumbnailSource, { fit: thumbnailFit })
+    ? await compressThumbnail(thumbnailSource, { fit: thumbnailFit, ...thumbnailOptions })
     : null;
   try {
     await restoreCurrentUser();
@@ -655,47 +687,53 @@ async function syncProjectHistory({ origin, config, thumbnailSource, thumbnailFi
     console.warn('[History] Sesi server tidak tersedia; menyimpan riwayat di perangkat.', error);
   }
   const user = getCurrentUser();
+  let projectId = '';
 
   if (user) {
-    await saveUserProject(user.userId, { ...config, origin, catalogId: catalogEntryId, thumbnail });
+    const saved = await saveUserProject(user.userId, { ...config, origin, catalogId: catalogEntryId, thumbnail });
+    projectId = saved.id;
     notifyHistoryChanged();
-    return 'account';
+  } else {
+    let entryId = catalogEntryId;
+    if (origin === 'manual') {
+      const entry = saveCatalogHistory({
+        fileName: config.fileName,
+        title: config.catalogText.title,
+        subtitle: config.catalogText.subtitle,
+        badges: config.catalogText.badges.filter(Boolean),
+        prompt: config.aiPrompt,
+        preset: config.scenePreset,
+        style: config.exportConfig.style,
+        ratio: config.exportConfig.ratio,
+        backgroundUrl: ''
+      });
+      if (!entry) throw new Error('Riwayat perangkat tidak dapat ditulis.');
+      entryId = entry.id;
+    }
+
+    if (entryId) {
+      attachCatalogExtras(entryId, {
+        origin,
+        thumbnail,
+        modelSettings: config.modelSettings,
+        scenePreset: config.scenePreset
+      });
+    }
+    projectId = entryId;
+    notifyHistoryChanged();
   }
 
-  let entryId = catalogEntryId;
-  if (origin === 'manual') {
-    const entry = saveCatalogHistory({
-      fileName: config.fileName,
-      title: config.catalogText.title,
-      subtitle: config.catalogText.subtitle,
-      badges: config.catalogText.badges.filter(Boolean),
-      prompt: config.aiPrompt,
-      preset: config.scenePreset,
-      style: config.exportConfig.style,
-      ratio: config.exportConfig.ratio,
-      backgroundUrl: ''
-    });
-    if (!entry) throw new Error('Riwayat perangkat tidak dapat ditulis.');
-    entryId = entry.id;
+  if (projectId && activeModelBuffer) {
+    await saveStoredModel(projectId, studioState.fileName, activeModelBuffer);
   }
-
-  if (entryId) {
-    attachCatalogExtras(entryId, {
-      origin,
-      thumbnail,
-      modelSettings: config.modelSettings,
-      scenePreset: config.scenePreset
-    });
-  }
-  notifyHistoryChanged();
-  return 'device';
+  return { target: user ? 'account' : 'device', projectId };
 }
 
 const optionValues = (nodes, key) => Array.from(nodes, (node) => node.dataset[key]).filter(Boolean);
 const pickOption = (value, allowed, fallback) => (allowed.includes(value) ? value : fallback);
 
 /** Mengembalikan konfigurasi tersimpan ke seluruh kontrol studio. */
-function applyProjectToStudio(project) {
+async function applyProjectToStudio(project) {
   const settings = project.modelSettings || null; // null: entri perangkat tanpa pengaturan 3D
   const catalog = project.catalogText || {};
   const exportCfg = project.exportConfig || {};
@@ -730,15 +768,6 @@ function applyProjectToStudio(project) {
     studioState.angle = pickOption(settings.angle, optionValues(angleButtons, 'angle'), 'isometric');
     setActiveAngle(studioState.angle);
 
-    try {
-      threeStudio.setColor(studioState.color);
-      threeStudio.setMaterial(studioState.material);
-      threeStudio.applyLighting(studioState.lighting);
-      threeStudio.controls?.target.set(0, 0, 0);
-      threeStudio.setCameraPreset(studioState.angle);
-    } catch (error) {
-      console.warn('[History] Sebagian pengaturan 3D gagal diterapkan:', error);
-    }
   }
 
   // 5. Suasana AI & teks katalog
@@ -771,23 +800,62 @@ function applyProjectToStudio(project) {
     style: studioState.posterStyle
   };
 
-  // 7. Model 3D: file .stl tidak disimpan, hanya sampel bawaan yang bisa dimuat ulang otomatis.
+  // 7. Model 3D: muat buffer dari IndexedDB setelah pengaturan UI diterapkan.
   const savedFile = project.fileName || '';
   let modelHint = '';
-  if (savedFile && savedFile !== studioState.fileName) {
-    if (studioState.hasModel) {
-      modelHint = ` Model aktif dipertahankan (projek memakai "${savedFile}").`;
-    } else if (!isLoadingModel && BUNDLED_SAMPLE_NAMES.has(savedFile.toLowerCase())) {
-      loadModel(loadBundledSample, 'sampel 3D'); // menerapkan studioState di atas setelah termuat
-    } else {
-      modelHint = ` Unggah file "${savedFile}" untuk melihat tampilan 3D.`;
+  let modelLoaded = false;
+  if (modelLoadPromise) await modelLoadPromise;
+
+  const modelNeedsLoad = !studioState.hasModel
+    || (savedFile && savedFile !== studioState.fileName);
+  if (modelNeedsLoad) {
+    const stored = project.id ? await loadStoredModel(project.id) : null;
+    const fallback = stored || (savedFile ? await loadStoredModel(savedFile) : null);
+    if (fallback?.arrayBuffer) {
+      modelLoaded = await loadModel(async () => {
+        await threeStudio.loadSTLFile(fallback.arrayBuffer);
+        return {
+          fileName: fallback.fileName || savedFile,
+          statusName: fallback.fileName || savedFile,
+          arrayBuffer: fallback.arrayBuffer
+        };
+      }, fallback.fileName || savedFile);
+    } else if (!studioState.hasModel && BUNDLED_SAMPLE_NAMES.has(savedFile.toLowerCase())) {
+      modelLoaded = await loadModel(loadBundledSample, 'sampel 3D');
     }
-  } else if (!studioState.hasModel) {
-    modelHint = ' Unggah file .STL untuk melihat tampilan 3D.';
+
+    if (!modelLoaded && studioState.hasModel) {
+      modelHint = ` Model aktif dipertahankan (projek memakai "${savedFile || 'model lain'}").`;
+    } else if (!modelLoaded) {
+      modelHint = savedFile
+        ? ` Unggah file "${savedFile}" untuk melihat tampilan 3D.`
+        : ' Unggah file .STL untuk melihat tampilan 3D.';
+    }
+  }
+  if (!modelLoaded && studioState.hasModel) {
+    try {
+      threeStudio.setColor(studioState.color);
+      threeStudio.setMaterial(studioState.material);
+      threeStudio.applyLighting(studioState.lighting);
+      threeStudio.controls?.target.set(0, 0, 0);
+      threeStudio.setCameraPreset(studioState.angle);
+    } catch (error) {
+      console.warn('[History] Sebagian pengaturan 3D gagal diterapkan:', error);
+    }
   }
   if (!settings) modelHint = ` Pengaturan 3D tidak tersimpan pada entri ini.${modelHint}`;
 
+  clearSampleImage(); // gambar contoh milik projek sebelumnya tidak ikut terbawa
+
   closeHistoryModal();
+  if (project.origin === 'poster' && project.thumbnail) {
+    lastPhotoUrl = project.thumbnail;
+    const resultImg = document.getElementById('preview-result-img');
+    resultImg.src = lastPhotoUrl;
+    resultImg.style.display = 'block';
+    document.getElementById('preview-placeholder-box')?.style.setProperty('display', 'none');
+    document.getElementById('preview-modal')?.classList.remove('hidden');
+  }
   showToast(`Projek "${projectTitle}" dimuat ke studio.${modelHint}`, 'info');
 }
 
@@ -796,7 +864,7 @@ saveProjectBtn?.addEventListener('click', async () => {
   saveProjectBtn.disabled = true;
 
   try {
-    const target = await syncProjectHistory({
+    const { target } = await syncProjectHistory({
       origin: 'manual',
       config: captureProjectConfig(),
       thumbnailSource: capture3DSnapshot(),

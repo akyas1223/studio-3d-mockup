@@ -6,6 +6,13 @@ try { sample = localStorage.getItem(KEY) || ''; } catch { /* abaikan */ }
 
 export const getSampleImage = () => sample;
 
+/** Dipanggil saat projek lain dimuat: gambar contoh tidak dibawa ke projek baru. */
+export function clearSampleImage() {
+  sample = '';
+  try { localStorage.removeItem(KEY); } catch { /* abaikan */ }
+  window.dispatchEvent(new Event('poster-sample-change'));
+}
+
 // Muat dalam kotak 400x400 tanpa mengubah proporsi, simpan sebagai JPEG base64.
 export function compressReference(file) {
   return new Promise((resolve, reject) => {
@@ -73,6 +80,7 @@ function init() {
     try { set(await compressReference(file.files[0])); } catch (err) { error.textContent = err.message; }
     file.value = '';
   });
+  window.addEventListener('poster-sample-change', render);
   render();
 }
 

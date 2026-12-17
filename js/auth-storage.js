@@ -324,6 +324,7 @@ export async function compressThumbnail(source, options = {}) {
   const {
     size = THUMBNAIL_SIZE,
     quality = 0.72,
+    softLimit = THUMBNAIL_SOFT_LIMIT,
     fit = 'cover',
     background = ['#eef2fb', '#cfd9ef']
   } = options;
@@ -341,7 +342,7 @@ export async function compressThumbnail(source, options = {}) {
     let result = null;
     for (const [passSize, passQuality] of passes) {
       result = renderThumbnail(drawable, passSize, passQuality, fit, background);
-      if (result && result.length <= THUMBNAIL_SOFT_LIMIT) return result;
+      if (result && result.length <= softLimit) return result;
     }
     return result && result.length <= THUMBNAIL_HARD_LIMIT ? result : null;
   } catch (err) {
