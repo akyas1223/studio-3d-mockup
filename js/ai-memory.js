@@ -58,8 +58,7 @@ function init() {
   const error = el('p', { className: 'aim-error' });
   slot.append(
     el('span', { className: 'group-title', textContent: 'Gambar contoh poster' }),
-    el('div', { className: 'aim-row' }, [thumb, pick]),
-    el('div', { className: 'aim-actions' }, [remove]),
+    el('div', { className: 'aim-row' }, [thumb, pick, remove]),
     error, file
   );
 
